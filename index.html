@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src https://mzcrlnuyojzhydnufhdl.supabase.co">
 <title>初中数学 · 三线互动知识图谱</title>
 <style>:root{
@@ -11479,6 +11479,8 @@ lab('grade6000', 'c6/m/3', '从两种售价到最低加工量', 'Mc6-3', '企业
 let cloudSave;
 function setupAccount() {
     const endpoint = 'https://mzcrlnuyojzhydnufhdl.supabase.co', pub = 'sb_publishable_gN96czhVKljidavEqvG80g_X1fl5SZu';
+    // GitHub Pages 的站点位于子目录。显式回跳，避免认证服务沿用仅含域名的来源地址。
+    const mailRoute = (kind) => '/auth/v1/' + kind + '?redirect_to=' + encodeURIComponent('https://lymanagent.github.io/junior-math-site/');
     const box = one('#accountbox'), form = one('#signin');
     const mail = one('#accmail'), pass = one('#accpass');
     const stateLine = one('#syncstate'), msg = one('#accmsg'), merge = one('#mergeguest');
@@ -11677,7 +11679,7 @@ function setupAccount() {
         const register = ev.submitter?.value === 'register';
         status('正在连接账号服务…');
         try {
-            const result = await call(register ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password', { email: mail.value.trim(), password: pass.value });
+            const result = await call(register ? mailRoute('signup') : '/auth/v1/token?grant_type=password', { email: mail.value.trim(), password: pass.value });
             pass.value = '';
             if (register && !result.access_token) {
                 status('请查收邮箱验证邮件，验证后返回此页登录。');
@@ -11706,11 +11708,11 @@ function setupAccount() {
             try {
                 const email = mail.value.trim();
                 if (action === 'resend') {
-                    await call('/auth/v1/resend', { type: 'signup', email });
+                    await call(mailRoute('resend'), { type: 'signup', email });
                     status('若此邮箱尚未验证，请查收最新的注册验证邮件。');
                     return;
                 }
-                await call('/auth/v1/recover', { email });
+                await call(mailRoute('recover'), { email });
                 status('若邮箱已注册，请查收重置邮件并打开其中的链接。');
             }
             catch (e) {
