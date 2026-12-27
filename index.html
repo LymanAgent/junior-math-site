@@ -929,16 +929,20 @@ select:focus-visible{outline:3px solid #3870b7;outline-offset:2px}
 #accountbox button.strong,#accountline button{background:#10675e;color:white}
 #accountbox [hidden]{display:none!important}
 #accountbox button:disabled{opacity:.55}
+#accountbox #keepLogin{width:18px;height:18px;margin:0;accent-color:#10675e}
+#accountbox .keep{display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0 12px}
+#accountline #resumeGo{background:#edf8f5;color:#0a5f55;text-align:left;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+#resumeHint{color:#905100}
 </style>
-<div id="accountline"><span id="syncstate">本机学习</span><button id="accountopen">登录与同步</button></div>
+<div id="accountline"><button id="resumeGo" hidden></button><span id="resumeHint" role="status"></span><span id="syncstate">本机学习</span><button id="accountopen">登录与同步</button></div>
 <dialog id="accountbox" aria-labelledby="acctitle">
 <button style="float:right" data-dismiss id="accountclose">关闭</button><h2 id="acctitle">学习账号</h2>
 <p id="accmsg" role="status"></p>
 <form id="signin"><label>邮箱<input type="email" id="accmail" required autocomplete="username" maxlength="254"></label><label>密码<input id="accpass" required type="password" minlength="8" maxlength="128" autocomplete="current-password"></label>
-<button class="strong">登录</button><button value="register">注册</button><button id="forgot" type="button">忘记密码</button><button type="button" id="resend">重发验证邮件</button>
-<p>密码至少 8 位。注册后请点击验证邮件中的链接，再登录。未收到邮件时请检查垃圾邮件。登录后自动同步学习进度、自评、卡点和错因。草稿不上传。本机旧记录需手动确认合并。仅在本标签页保持登录，使用共享设备请退出。</p></form>
+<label class="keep"><input type="checkbox" id="keepLogin" checked>记住这台设备的登录状态</label><button class="strong">登录</button><button value="register">注册</button><button id="forgot" type="button">忘记密码</button><button type="button" id="resend">重发验证邮件</button>
+<p>密码至少 8 位。注册后请点击验证邮件中的链接，再登录。未收到邮件时请检查垃圾邮件。登录后自动同步学习进度、自评、卡点和错因。草稿不上传。本机旧记录需手动确认合并。下次打开时自动继续学习。共用设备请取消勾选，并在使用后退出。</p></form>
 <form hidden id="resetform"><label>新密码（至少 8 位）<input required type="password" autocomplete="new-password" id="newpass" minlength="8" maxlength="128"></label><label>再次输入新密码<input required type="password" autocomplete="new-password" id="repeatpass" minlength="8" maxlength="128"></label><button class="strong">确认修改密码</button><button type="button" id="cancelreset">返回登录</button></form>
-<div id="signed" hidden><p id="identity"></p><button id="syncnow" class="strong">立即同步</button><button id="signout">退出账号</button>
+<div id="signed" hidden><p id="identity"></p><p id="loginScope"></p><button id="enableRemember" hidden>在这台设备记住登录</button><button id="syncnow" class="strong">立即同步</button><button id="signout">退出账号</button>
 <p>切换设备前请确认已同步。退出后恢复本机学习记录。</p>
 <button id="mergeguest"></button><div id="conflicts"></div></div></dialog>
 
@@ -11476,6 +11480,174 @@ lab('grade6000', 'c6/m/3', '从两种售价到最低加工量', 'Mc6-3', '企业
     paintReview();
 })();
 "use strict";
+function resumeStudy(read, write, uid, active) {
+    const key = pref + 'position:' + uid, go = one('#resumeGo'), hint = one('#resumeHint');
+    const routes = new Map();
+    for (const [id, q] of tasks)
+        routes.set(q.url, id);
+    for (const a of all('a[href^="#"]')) {
+        const path = a.hash.slice(1);
+        if (topicPages.has(path.split('/')[0]) && !routes.has(path))
+            routes.set(path, '');
+    }
+    for (const [home] of topicPages) {
+        for (const stage of ['steps', 'model', 'tasks', 'paths', 'cases', 'exam/6'])
+            routes.set(home + '/' + stage, '');
+        routes.set(home, '');
+    }
+    function target(slot) {
+        const entry = slot.dataset.entry, id = slot.dataset.assess;
+        if (entry[0] === 'B') {
+            const n = Number(entry.split('-')[1]);
+            return entry.slice(1).split('-')[0] + (n < 3 ? '/b/' + n : '/q/' + (n - 2));
+        }
+        if ('LXT'.includes(entry[0])) {
+            const panel = slot.closest('[data-example],[data-lesson]');
+            return currentKey + (entry[0] === 'L' ? '/l/' + panel.dataset.lesson + '/' + slot.closest('.stage').dataset.n :
+                '/x/' + panel.dataset.example + (entry[0] === 'T' ? '/try' : ''));
+        }
+        return taskOf(id).url;
+    }
+    for (const slots of places.values())
+        for (const el of slots) {
+            const url = target(el);
+            routes.set(url, el.dataset.assess);
+            if ('LXT'.includes(el.dataset.entry[0]))
+                for (const home of topicPages.keys()) {
+                    routes.set(home + url.slice(url.indexOf('/')), el.dataset.assess);
+                }
+        }
+    const accept = (s) => {
+        const v = s;
+        if (v && routes.has(v.path) && Number.isSafeInteger(v.time) && v.time > 0 && v.time < Date.now() + 300000)
+            return { path: v.path, time: v.time };
+    };
+    let pending, latest, enabled = false, working = false, delay = 0;
+    let restore = !location.hash || performance.getEntriesByType('navigation').some(n => n.type === 'reload');
+    try {
+        pending = accept(JSON.parse(localStorage.getItem(key) ?? 'null'));
+    }
+    catch {
+        pending = undefined;
+    }
+    function label(s) {
+        const [topic, mode, item] = s.path.split('/');
+        const name = catalog.units[topic], task = routes.get(s.path);
+        const title = mode === 's' ? concepts.get(topic + '.' + item)?.title : task ? taskOf(task).name :
+            { steps: '知识点复习', tasks: '基础与真题练习', model: '方法复习', paths: '递进题组练习', cases: '综合应用练习' }[mode];
+        const short = title && title.length > 26 ? title.slice(0, 25) + '…' : title;
+        const part = s.path.match(/\/([wp])(\d)$/);
+        const sub = part ? (part[1] === 'w' ? '热身 ' : '第 ') + part[2] + (part[1] === 'p' ? ' 问' : '') + ' · ' : '';
+        return name + (short ? ' · ' + sub + short : '');
+    }
+    function update() {
+        go.hidden = !latest;
+        if (latest)
+            go.textContent = '继续学习 · ' + label(latest);
+    }
+    function jump(s) {
+        if (!active())
+            return;
+        history.replaceState(null, '', '#' + s.path);
+        show();
+    }
+    function clearPending() {
+        try {
+            if (localStorage.getItem(key) === JSON.stringify(pending))
+                localStorage.removeItem(key);
+        }
+        catch { }
+        pending = undefined;
+    }
+    async function reconcile() {
+        if (working || !enabled || !active())
+            return;
+        working = true;
+        const before = pending;
+        try {
+            const server = accept(await read());
+            if (!active())
+                return;
+            if (server && (!latest || server.time >= latest.time))
+                latest = server;
+            if (pending && server && server.time >= pending.time)
+                clearPending();
+            if (pending) {
+                const current = pending;
+                latest = current;
+                await write(current);
+                if (!active())
+                    return;
+                if (pending === current)
+                    clearPending();
+            }
+            if (restore && latest && !document.querySelector('dialog[open]:not(#accountbox)'))
+                jump(latest);
+            restore = false;
+            hint.textContent = pending ? '位置待同步' : '';
+            update();
+        }
+        catch {
+            hint.textContent = '位置待同步，联网后重试';
+        }
+        finally {
+            working = false;
+            if (pending && pending !== before)
+                delay = window.setTimeout(reconcile, 300);
+        }
+    }
+    function save(path) {
+        if (!active() || !routes.has(path))
+            return;
+        restore = false;
+        if (latest?.path === path)
+            return;
+        pending = latest = { path, time: Date.now() };
+        update();
+        try {
+            localStorage.setItem(key, JSON.stringify(pending));
+        }
+        catch { }
+        hint.textContent = '位置待同步';
+        clearTimeout(delay);
+        delay = window.setTimeout(reconcile, 650);
+    }
+    go.onclick = () => { if (latest) {
+        restore = false;
+        jump(latest);
+    } };
+    window.addEventListener('hashchange', () => save(location.hash.slice(1)));
+    // 部分热身、小问和同页练习在操作时不会改变浏览器地址。
+    function interaction(ev) {
+        if (!(ev.target instanceof Element) || ev.target.closest('dialog,a'))
+            return;
+        const el = ev.target;
+        const region = el.closest('[data-warm],[data-split],.exercise,.boost,.stage,.micro,.more-work,.m-reflect,.judge');
+        const slot = el.closest('.grade-slot') ?? region?.querySelector('.grade-slot');
+        if (slot)
+            save(target(slot));
+        else if (el.closest('#study'))
+            save(location.hash.slice(1) || currentKey);
+    }
+    document.addEventListener('click', interaction);
+    document.addEventListener('input', interaction);
+    document.addEventListener('focusin', ev => { if (ev.target instanceof HTMLTextAreaElement)
+        interaction(ev); });
+    document.addEventListener('visibilitychange', () => { if (enabled)
+        void reconcile(); });
+    window.addEventListener('online', reconcile);
+    window.addEventListener('pagehide', () => { if (pending)
+        void reconcile(); });
+    return () => {
+        if (!enabled) {
+            enabled = true;
+            window.setInterval(() => { if (!document.hidden)
+                void reconcile(); }, 60000);
+        }
+        void reconcile();
+    };
+}
+"use strict";
 let cloudSave;
 function setupAccount() {
     const endpoint = 'https://mzcrlnuyojzhydnufhdl.supabase.co', pub = 'sb_publishable_gN96czhVKljidavEqvG80g_X1fl5SZu';
@@ -11485,6 +11657,8 @@ function setupAccount() {
     const mail = one('#accmail'), pass = one('#accpass');
     const stateLine = one('#syncstate'), msg = one('#accmsg'), merge = one('#mergeguest');
     let guest = new Map(attempts);
+    const deviceKey = pref + 'remember-v1', keep = one('#keepLogin');
+    let persistent = false, stopped = false, position;
     const sessionKey = pref + 'session', queuePrefix = pref + 'pending:';
     let login, busy = false, revision = 0, ready = false, timer = 0;
     let remote = {}, queue = {};
@@ -11571,19 +11745,70 @@ function setupAccount() {
             status('已同步 · ' + attempts.size + ' 项自评');
     }
     async function call(path, data, token, method = 'POST') {
-        const response = await fetch(endpoint + path, { method, headers: { apikey: pub, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(data), credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(18000) });
+        const response = await fetch(endpoint + path, { method, keepalive: method === 'PUT' || path.includes('logout'), headers: { apikey: pub, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(data), credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(18000) });
         if (!response.ok)
             throw Error(String(response.status));
         return response.status === 204 ? null : response.json();
     }
     function setLogin(a) {
-        if (!a.access_token || !a.refresh_token || !a.user.email || !/^[-a-f0-9]{36}$/.test(a.user.id))
+        if (typeof a.access_token !== 'string' || typeof a.refresh_token !== 'string' || !a.access_token || !a.refresh_token || !a.user.email || !/^[-a-f0-9]{36}$/.test(a.user.id))
             throw Error();
-        sessionStorage.setItem(sessionKey, JSON.stringify(a));
+        if (stopped)
+            return;
+        const data = JSON.stringify({ access_token: a.access_token, refresh_token: a.refresh_token, user: { id: a.user.id, email: a.user.email } });
+        if (persistent) {
+            localStorage.setItem(deviceKey, data);
+            sessionStorage.removeItem(sessionKey);
+        }
+        else
+            sessionStorage.setItem(sessionKey, data);
         login = a;
+        one('#enableRemember').hidden = persistent;
+        one('#loginScope').textContent = persistent ? '此设备已记住登录。退出账号后会清除此设备的登录状态。' : '仅此标签页登录。';
+    }
+    function leave() {
+        stopped = true;
+        sessionStorage.removeItem(sessionKey);
+        if (persistent && login && JSON.parse(localStorage.getItem(deviceKey) ?? 'null')?.user?.id === login.user.id)
+            localStorage.removeItem(deviceKey);
+    }
+    // 同一设备多个标签页同时过期时只轮换一次刷新令牌。
+    async function renew(previous) {
+        const rotate = async () => {
+            if (!login || stopped)
+                throw Error('401');
+            if (persistent) {
+                const current = JSON.parse(localStorage.getItem(deviceKey) ?? 'null');
+                if (!current || current.user.id !== previous.user.id)
+                    throw Error('401');
+                if (current.refresh_token !== previous.refresh_token) {
+                    login = current;
+                    return;
+                }
+            }
+            const fresh = await call('/auth/v1/token?grant_type=refresh_token', { refresh_token: previous.refresh_token });
+            if (fresh.user.id !== previous.user.id || stopped)
+                throw Error('401');
+            setLogin(fresh);
+        };
+        if (persistent && navigator.locks)
+            await navigator.locks.request(pref + 'refresh', rotate);
+        else
+            await rotate();
+    }
+    function watchDevice(event) {
+        if (!persistent || !login || stopped || event.key !== deviceKey)
+            return;
+        const other = JSON.parse(event.newValue ?? 'null');
+        if (other?.user?.id === login.user.id) {
+            login = other;
+            return;
+        }
+        stopped = true;
+        location.reload();
     }
     async function sync() {
-        if (!login || busy)
+        if (!login || busy || stopped)
             return;
         busy = true;
         const batch = {};
@@ -11601,12 +11826,11 @@ function setupAccount() {
             catch (e) {
                 if (!(e instanceof Error) || e.message !== '401')
                     throw e;
-                const fresh = await call('/auth/v1/token?grant_type=refresh_token', { refresh_token: login.refresh_token });
-                if (fresh.user.id !== login.user.id)
-                    throw Error();
-                setLogin(fresh);
+                await renew(login);
                 reply = await send();
             }
+            if (stopped)
+                return;
             const next = {};
             if (!Number.isSafeInteger(reply.revision) || reply.revision < revision)
                 throw Error();
@@ -11618,14 +11842,22 @@ function setupAccount() {
                 else if (reply.ok && id in batch)
                     p.base = next[id] ?? null;
             }
+            const first = !ready;
             remote = next;
             revision = reply.revision;
             ready = true;
             remember();
             renderCloud();
+            if (first)
+                position?.();
         }
         catch (e) {
-            status(e instanceof Error && ['400', '401', '403'].includes(e.message) ? '登录失效，请退出后重新登录' : '同步未完成 · 联网后自动重试');
+            if (e instanceof Error && ['400', '401', '403'].includes(e.message)) {
+                leave();
+                location.reload();
+                return;
+            }
+            status('同步未完成 · 联网后自动重试');
         }
         finally {
             busy = false;
@@ -11643,6 +11875,15 @@ function setupAccount() {
         one('#accountopen').textContent = '我的账号';
         merge.hidden = !guest.size;
         merge.textContent = '合并本机原有的 ' + guest.size + ' 条自评';
+        window.addEventListener('storage', watchDevice);
+        position = resumeStudy(async () => {
+            const profile = await call('/auth/v1/user', undefined, login.access_token, 'GET');
+            if (profile.id !== id)
+                throw Error('账号不匹配');
+            return profile.user_metadata?.math_resume_v1;
+        }, async (spot) => {
+            await call('/auth/v1/user', { data: { math_resume_v1: spot } }, login.access_token, 'PUT');
+        }, id, () => !stopped && login?.user.id === id);
         cloudSave = queueMark;
         renderCloud();
         status('正在读取云端记录…');
@@ -11662,13 +11903,26 @@ function setupAccount() {
         renderCloud();
         void sync();
     };
+    one('#enableRemember').onclick = () => {
+        if (!login || persistent || stopped)
+            return;
+        try {
+            persistent = true;
+            setLogin(login);
+        }
+        catch {
+            persistent = false;
+            status('无法记住登录，请检查浏览器存储权限。');
+        }
+    };
     one('#syncnow').onclick = () => void sync();
     one('#accountopen').onclick = () => box.showModal();
     one('#signout').onclick = () => {
-        if (Object.keys(queue).length && !confirm('还有未同步记录，退出后需用同一账号登录继续同步。确认退出？'))
+        if ((Object.keys(queue).length || one('#resumeHint').textContent) && !confirm('还有未同步记录，退出后需用同一账号登录继续同步。确认退出？'))
             return;
-        sessionStorage.removeItem(sessionKey);
+        leave();
         void call('/auth/v1/logout?scope=local', {}, login.access_token).catch(() => { });
+        history.replaceState(null, '', location.pathname + location.search);
         location.reload();
     };
     form.onsubmit = async (ev) => {
@@ -11685,6 +11939,9 @@ function setupAccount() {
                 status('请查收邮箱验证邮件，验证后返回此页登录。');
                 return;
             }
+            persistent = keep.checked;
+            if (!persistent)
+                localStorage.removeItem(deviceKey);
             setLogin(result);
             busy = false;
             start();
@@ -11766,6 +12023,8 @@ function setupAccount() {
                     await call('/auth/v1/user', { password }, token, 'PUT');
                     void call('/auth/v1/logout?scope=local', {}, token).catch(() => { });
                     sessionStorage.removeItem(sessionKey);
+                    if (JSON.parse(localStorage.getItem(deviceKey) ?? 'null')?.user?.id === user.id && user.id)
+                        localStorage.removeItem(deviceKey);
                     finish('密码已更新，请用新密码登录。');
                 }
                 catch (e) {
@@ -11782,7 +12041,9 @@ function setupAccount() {
         return;
     }
     try {
-        const s = sessionStorage.getItem(sessionKey);
+        const tab = sessionStorage.getItem(sessionKey);
+        const s = tab ?? localStorage.getItem(deviceKey);
+        persistent = !tab && !!s;
         if (s) {
             setLogin(JSON.parse(s));
             start();
