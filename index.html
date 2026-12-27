@@ -11522,7 +11522,7 @@ function resumeStudy(read, write, uid, active) {
         if (v && routes.has(v.path) && Number.isSafeInteger(v.time) && v.time > 0 && v.time < Date.now() + 300000)
             return { path: v.path, time: v.time };
     };
-    let pending, latest, enabled = false, working = false, delay = 0;
+    let pending, latest, enabled = false, working = false;
     let restore = !location.hash || performance.getEntriesByType('navigation').some(n => n.type === 'reload');
     try {
         pending = accept(JSON.parse(localStorage.getItem(key) ?? 'null'));
@@ -11559,13 +11559,17 @@ function resumeStudy(read, write, uid, active) {
         catch { }
         pending = undefined;
     }
-    async function reconcile() {
+    // 页面即将关闭时，先读取服务器再提交会使第二个请求来不及发出。
+    // 已完成初次读取后，主动切题可以立即发送。离线补传仍先核实时间。
+    let loaded = false, inFlight;
+    async function reconcile(direct = false) {
         if (working || !enabled || !active())
             return;
         working = true;
         const before = pending;
         try {
-            const server = accept(await read());
+            const server = direct && loaded ? undefined : accept(await read());
+            loaded = true;
             if (!active())
                 return;
             if (server && (!latest || server.time >= latest.time))
@@ -11575,6 +11579,7 @@ function resumeStudy(read, write, uid, active) {
             if (pending) {
                 const current = pending;
                 latest = current;
+                inFlight = current;
                 await write(current);
                 if (!active())
                     return;
@@ -11592,8 +11597,9 @@ function resumeStudy(read, write, uid, active) {
         }
         finally {
             working = false;
+            inFlight = undefined;
             if (pending && pending !== before)
-                delay = window.setTimeout(reconcile, 300);
+                void reconcile(true);
         }
     }
     function save(path) {
@@ -11609,8 +11615,7 @@ function resumeStudy(read, write, uid, active) {
         }
         catch { }
         hint.textContent = '位置待同步';
-        clearTimeout(delay);
-        delay = window.setTimeout(reconcile, 650);
+        void reconcile(true);
     }
     go.onclick = () => { if (latest) {
         restore = false;
@@ -11635,9 +11640,11 @@ function resumeStudy(read, write, uid, active) {
         interaction(ev); });
     document.addEventListener('visibilitychange', () => { if (enabled)
         void reconcile(); });
-    window.addEventListener('online', reconcile);
-    window.addEventListener('pagehide', () => { if (pending)
-        void reconcile(); });
+    window.addEventListener('online', () => void reconcile());
+    window.addEventListener('pagehide', () => {
+        if (pending && pending !== inFlight && working && loaded && active() && pending.time > Date.now() - 1500)
+            void write(pending).catch(() => { });
+    });
     return () => {
         if (!enabled) {
             enabled = true;
