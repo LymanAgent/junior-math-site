@@ -935,8 +935,8 @@ select:focus-visible{outline:3px solid #3870b7;outline-offset:2px}
 <button style="float:right" data-dismiss id="accountclose">关闭</button><h2 id="acctitle">学习账号</h2>
 <p id="accmsg" role="status"></p>
 <form id="signin"><label>邮箱<input type="email" id="accmail" required autocomplete="username" maxlength="254"></label><label>密码<input id="accpass" required type="password" minlength="8" maxlength="128" autocomplete="current-password"></label>
-<button class="strong">登录</button><button value="register">注册</button><button id="forgot" type="button">忘记密码</button>
-<p>注册后请点击邮箱中的验证链接，再返回登录。登录后自动同步学习进度、自评、卡点和错因。草稿不上传。本机旧记录需手动确认合并。仅在本标签页保持登录，使用共享设备请退出。</p></form>
+<button class="strong">登录</button><button value="register">注册</button><button id="forgot" type="button">忘记密码</button><button type="button" id="resend">重发验证邮件</button>
+<p>密码至少 8 位。注册后请点击验证邮件中的链接，再登录。未收到邮件时请检查垃圾邮件。登录后自动同步学习进度、自评、卡点和错因。草稿不上传。本机旧记录需手动确认合并。仅在本标签页保持登录，使用共享设备请退出。</p></form>
 <form hidden id="resetform"><label>新密码（至少 8 位）<input required type="password" autocomplete="new-password" id="newpass" minlength="8" maxlength="128"></label><label>再次输入新密码<input required type="password" autocomplete="new-password" id="repeatpass" minlength="8" maxlength="128"></label><button class="strong">确认修改密码</button><button type="button" id="cancelreset">返回登录</button></form>
 <div id="signed" hidden><p id="identity"></p><button id="syncnow" class="strong">立即同步</button><button id="signout">退出账号</button>
 <p>切换设备前请确认已同步。退出后恢复本机学习记录。</p>
@@ -11694,25 +11694,34 @@ function setupAccount() {
             busy = false;
         }
     };
-    const forgot = one('#forgot');
-    forgot.onclick = async () => {
-        if (busy || !mail.reportValidity())
-            return;
-        pass.value = '';
-        busy = true;
-        forgot.disabled = true;
-        try {
-            await call('/auth/v1/recover', { email: mail.value.trim() });
-            status('若邮箱已注册，请查收重置邮件并打开其中的链接。');
-        }
-        catch (e) {
-            status(e instanceof Error && e.message === '429' ? '发送过于频繁，请稍后再试' : '暂时无法发送，请检查邮箱或稍后重试。');
-        }
-        finally {
-            busy = false;
-            forgot.disabled = false;
-        }
-    };
+    for (const action of ['forgot', 'resend']) {
+        const trigger = one('#' + action);
+        trigger.onclick = async () => {
+            if (busy || !mail.reportValidity())
+                return;
+            pass.value = '';
+            busy = true;
+            trigger.disabled = true;
+            status('正在请求邮件…');
+            try {
+                const email = mail.value.trim();
+                if (action === 'resend') {
+                    await call('/auth/v1/resend', { type: 'signup', email });
+                    status('若此邮箱尚未验证，请查收最新的注册验证邮件。');
+                    return;
+                }
+                await call('/auth/v1/recover', { email });
+                status('若邮箱已注册，请查收重置邮件并打开其中的链接。');
+            }
+            catch (e) {
+                status(e instanceof Error && e.message === '429' ? '发送过于频繁，请稍后再试' : '暂时无法发送，请检查邮箱或稍后重试。');
+            }
+            finally {
+                busy = false;
+                trigger.disabled = false;
+            }
+        };
+    }
     if (mailLink) {
         const link = mailLink;
         mailLink = null;
