@@ -1114,6 +1114,24 @@ button.jt-hint{font-size:13px;background:#f1f8f7;font-weight:600;margin:6px 0;di
 .math-answer .ma-tip:empty{display:none}
 @media(max-width:550px){.math-answer{padding:10px}.math-answer button{min-height:40px}.math-answer .ma-tools,.math-answer .ma-grade{min-height:36px}.math-answer .ma-actions{gap:4px}.math-answer .ma-submit,.math-answer .ma-retry{padding:7px 9px}}
 @media print{.math-answer{display:none!important}}
+.math-answer .ma-save,.review-row .al-empty{display:block;font-size:12px;color:#526871;margin-top:7px;font-weight:400}
+.review-row>div:first-child{min-width:0}
+.review-row details.al-history{padding:0;margin:9px 0 2px;text-align:left;border:1px solid #d8e5e4;border-radius:10px;background:#f8fbfa;overflow-wrap:anywhere}
+.review-row .al-history summary{font-weight:650;color:#16595a;padding:8px 11px;cursor:pointer;min-height:38px;line-height:1.65}
+.al-history summary:focus-visible{outline:2px solid #267395;outline-offset:2px;border-radius:9px}
+.al-history .al-card{background:white;border-radius:7px;border:1px solid #dbe6e6;margin:0 8px 8px;padding:9px 11px;font-size:13px;line-height:1.65;font-weight:400;letter-spacing:0}
+.al-history .al-top,.al-history .al-line{display:flex;align-items:baseline;gap:2px 12px;justify-content:space-between;flex-wrap:wrap}
+.al-history .al-top time,.al-history .al-meta{font-size:12px;color:#556874}
+.al-history .al-meta{padding-top:3px}
+.al-history .al-line{margin:4px 0;padding:5px 0;border-top:1px dashed #dce5e6}
+.al-history .al-line bdi{font-size:16px;flex:1 1 70px;min-width:0;color:#163b4d;font-weight:600;white-space:pre-wrap}
+.al-history .al-line span{max-width:100%;color:#435a69}
+.al-history :is([data-result=wrong] .al-top,[data-code=w],[data-code=s]) strong{color:#a52339}
+.al-history :is([data-result=right] .al-top,[data-code=r]) strong{color:#12614d}
+.al-history :is([data-result=skip] .al-top,[data-code=skip]) strong{color:#85500b}
+.al-history .al-hint{margin-top:6px;background:#fff6e7;border-radius:6px;padding:6px 9px;color:#754715}
+.al-history>button{margin:0 8px 8px}
+@media(max-width:480px){.al-history .al-card{margin:0 5px 6px;padding:8px}.al-history .al-top time{flex-basis:100%}}
 </style></head>
 <body><a class="skip" href="#study">跳到学习内容</a>
 <header><div class="wrap between"><div class="brand"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 38 38"><path d="M3 8h32" stroke="#c15c0e" stroke-width="3"/><circle cx="12" cy="8" r="5" fill="#c15c0e" stroke="white" stroke-width="1.4"/><path d="M3 19h32" stroke="#08717c" stroke-width="3"/><circle cx="26" cy="19" r="5" fill="#08717c" stroke="white" stroke-width="1.4"/><path d="M3 30h32" stroke="#b02644" stroke-width="3"/><circle cx="16" cy="30" r="5" fill="#b02644" stroke="white" stroke-width="1.4"/></svg><h1>初中数学<span>知识图谱</span></h1></div>
@@ -1141,7 +1159,7 @@ button.jt-hint{font-size:13px;background:#f1f8f7;font-weight:600;margin:6px 0;di
 <p id="accmsg" role="status"></p>
 <form id="signin"><label>邮箱<input type="email" id="accmail" required autocomplete="username" maxlength="254"></label><label>密码<input id="accpass" required type="password" minlength="8" maxlength="128" autocomplete="current-password"></label>
 <label class="keep"><input type="checkbox" id="keepLogin" checked>记住这台设备的登录状态</label><button class="strong">登录</button><button value="register">注册</button><button id="forgot" type="button">忘记密码</button><button type="button" id="resend">重发验证邮件</button>
-<p>密码至少 8 位。注册后请点击验证邮件中的链接，再登录。未收到邮件时请检查垃圾邮件。登录后自动同步学习进度、自评、卡点和错因。草稿不上传。本机旧记录需手动确认合并。下次打开时自动继续学习。共用设备请取消勾选，并在使用后退出。</p></form>
+<p>密码至少 8 位。注册后请点击验证邮件中的链接，再登录。未收到邮件时请检查垃圾邮件。登录后自动同步学习进度、提交的答案、判题结果、自评、卡点和错因。草稿不上传。本机旧记录需手动确认合并。下次打开时自动继续学习。共用设备请取消勾选，并在使用后退出。</p></form>
 <form hidden id="resetform"><label>新密码（至少 8 位）<input required type="password" autocomplete="new-password" id="newpass" minlength="8" maxlength="128"></label><label>再次输入新密码<input required type="password" autocomplete="new-password" id="repeatpass" minlength="8" maxlength="128"></label><button class="strong">确认修改密码</button><button type="button" id="cancelreset">返回登录</button></form>
 <div id="signed" hidden><p id="identity"></p><p id="loginScope"></p><button id="enableRemember" hidden>在这台设备记住登录</button><button id="syncnow" class="strong">立即同步</button><button id="signout">退出账号</button>
 <p>切换设备前请确认已同步。退出后恢复本机学习记录。</p>
@@ -7574,7 +7592,9 @@ for (const box of examPages.values()) {
 }
 let paintReview;
 let presentSheet;
+let clearSubmitted;
 function show(initial = false) {
+    clearSubmitted?.();
     for (const box of dialogBoxes)
         if (box.open)
             box.close();
@@ -7828,7 +7848,7 @@ for (const cell of heatCells)
 function warning() {
     const notice = one('#save-issue');
     notice.hidden = saved && !storageError;
-    notice.textContent = !saved ? '浏览器未开放存储或剩余空间不足。新自评仅在本页生效，刷新前请留意。' : storageError ? '个别本机记录格式异常，已跳过无效字段。其余记录仍可使用。' : '';
+    notice.textContent = !saved ? '浏览器未开放存储或剩余空间不足。未同步的作答和自评可能仅在本页有效，请在刷新前检查。' : storageError ? '个别本机记录格式异常，已跳过无效字段。其余记录仍可使用。' : '';
 }
 function oldStatus(id) {
     for (const k of oldNames.get(id) ?? []) {
@@ -7871,7 +7891,8 @@ function restore(id) {
     if (g)
         attempts.set(id, { grade: g, focus: [], time: 0, past: 0, cause: '' });
 }
-function writeBack(id) {
+function writeBack(id, automatic = false) {
+    if (!automatic) AnswerLog.annotate(id, attempts.get(id));
     if (cloudSave) {
         cloudSave(id);
         return;
@@ -7938,7 +7959,7 @@ function tagChip(tag, use, label = '') {
 }
 function recent(id) { return attempts.get(id)?.time ?? 0; }
 function timeLabel(id) {
-    const t = recent(id);
+    const t = Math.max(recent(id), AnswerLog.time(id));
     return t ? new Date(t).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', year: 'numeric' }) : '原有记录';
 }
 function linksForPoint(point, box) {
@@ -8113,8 +8134,8 @@ function renderSlot(el, expand = false) {
     info.append(toggle, body);
     focusButtons(id, body);
 }
-function revise(id) {
-    writeBack(id);
+function revise(id, automatic = false) {
+    writeBack(id, automatic);
     refreshStudy();
 }
 function refreshStudy() {
@@ -8132,13 +8153,14 @@ function refreshStudy() {
         updateJourney();
     paintReview?.();
 }
-function assess(id, g, source) {
+function assess(id, g, source, automatic = false) {
     const prev = attempts.get(id);
-    if (prev?.grade === g)
+    const fresh = automatic && g < 3 && AnswerLog.time(id);
+    if (!automatic && prev?.grade === g)
         attempts.delete(id);
     else
-        attempts.set(id, { grade: g, focus: g === 3 ? [] : prev?.focus ?? [], time: Date.now(), past: prev && prev.grade < 3 ? prev.grade : prev?.past ?? 0, cause: prev?.cause ?? '' });
-    revise(id);
+        attempts.set(id, { grade: g, focus: g === 3 || fresh ? [] : prev?.focus ?? [], time: Date.now(), past: prev && prev.grade < 3 ? prev.grade : prev?.past ?? 0, cause: fresh ? '' : prev?.cause ?? '' });
+    revise(id, automatic);
     oldBadges(id);
     updateChecks();
     refreshFilter();
@@ -8297,7 +8319,7 @@ function reviewLink(id) {
     return a;
 }
 function problemLine(id, showTags) {
-    const q = taskOf(id), a = attempts.get(id);
+    const q = taskOf(id), a = attempts.get(id) ?? {grade:0,focus:[],past:0,cause:''};
     const row = create('article', '', 'review-row');
     const left = create('div');
     const badge = create('span', a.grade === 3 && a.past ? '已订正' : evaluation[a.grade], 'small-badge');
@@ -8324,14 +8346,16 @@ function problemLine(id, showTags) {
             left.append(detail);
         }
     }
+    if (showTags) AnswerLog.append(left,id);
     row.append(left, note);
     return row;
 }
 function notebook() {
-    const keys = ['open', '1', '2', 'closed', 'all'];
-    const items = [...attempts.keys()].sort((a, b) => recent(b) - recent(a));
-    const data = (mode) => items.filter(id => mode === 'open' ? pending(id) : mode === 'closed' ? statusOf(id) === 3 && attempts.get(id).past : mode === 'all' || statusOf(id) === Number(mode));
-    const stats = keys.map((key, i) => ['待复习', '需重练', '需提示', '已订正', '全部自评'][i] + ' ' + data(key).length);
+    const keys = ['open', '1', '2', 'closed', 'all', 'answers'];
+    const clock = id => Math.max(recent(id), AnswerLog.time(id));
+    const items = [...new Set([...attempts.keys(), ...AnswerLog.ids()])].sort((a, b) => clock(b) - clock(a));
+    const data = (mode) => items.filter(id => mode === 'open' ? pending(id) : mode === 'closed' ? statusOf(id) === 3 && attempts.get(id).past : mode === 'answers' ? AnswerLog.time(id)>0 : mode === 'all' ? attempts.has(id) : statusOf(id) === Number(mode));
+    const stats = keys.map((key, i) => ['待复习', '需重练', '需提示', '已订正', '全部自评', '作答记录'][i] + ' ' + data(key).length);
     const list = create('div', '', 'study-list');
     const resultsText = create('p', '', 'meta');
     resultsText.setAttribute('role', 'status');
@@ -8339,11 +8363,11 @@ function notebook() {
         const ids = data(bookMode).filter(id => {
             const q = taskOf(id);
             return (!bookUnit || q.unit === bookUnit || q.points.some(p => unitOf(p) === bookUnit)) &&
-                (!bookCause || attempts.get(id).cause === bookCause) &&
+                (!bookCause || attempts.get(id)?.cause === bookCause || AnswerLog.hasCause(id,bookCause)) &&
                 [q.name, q.src, q.method, q.model, ...q.points.map(titleOf)].join(' ').includes(filterText.trim());
         });
         list.replaceChildren();
-        resultsText.textContent = '当前 ' + ids.length + ' 题。按自评时间排列，重做时解答保持收起。';
+        resultsText.textContent = '当前 ' + ids.length + ' 题。按最近作答或自评排列。展开记录可查看原答案和错因，重做时不会回填。';
         if (ids.length)
             list.append(...ids.map(id => problemLine(id, true)));
         else if (bookUnit || bookCause || filterText.trim()) {
@@ -8353,7 +8377,7 @@ function notebook() {
             empty(list, '从一次自评开始', '做完题后点“需重练”或“提示后会做”，题目会自动进入这里。');
         }
         else {
-            empty(list, bookMode === 'open' ? '暂无待复习题' : '这个分类还没有记录', '重做后改为独立解出，原错题会转到“已订正”。', false);
+            empty(list, bookMode === 'open' ? '暂无待复习题' : '这个分类还没有记录', '独立解出后可到“已订正”复盘。“作答记录”还包括未判分和已撤销自评的提交。', false);
         }
     };
     const bar = create('div', '', 'review-options');
@@ -8501,7 +8525,7 @@ function rules() {
         ['怎样避免误判', '没有选择卡点时，整题涉及的知识点、主要方法和模型都列为待排查。选中某些卡点后，只有这些标签参与薄弱分析和标色。独立解出覆盖该题全部关联项。颜色只是自评记录的汇总，做对一次不能证明已经长期掌握。'],
         ['如何安排复习', '每题只保留最近一次自评和曾经需要帮助的标记。按每个关联项的待复习题数加权排序，需重练每题计 2，需提示每题计 1，同分时优先看主动指定的卡点，再看最近的记录。按主题筛选方法和模型时，显示该主题涉及的薄弱项及其跨主题合计。'],
         ['推荐依据', '前置知识按本图中的学习依赖整理，不把排在前面的所有主题都当成前置。按随堂、基础、变式、融合、综合五档选题。优先复用已有题目和近年真题，部分环节使用标明出处的自编专项题。方法和模型按本图谱的示范解法归类，题目也可能有其他解法。'],
-        ['记录保存在这里', '记录仅保存在当前浏览器和文件对应的本机存储中，含自评、所选卡点、原因和时间。草稿不保存也不上传。使用其他浏览器、移动文件、无痕浏览或清理站点数据都可能使记录不可见。']
+        ['记录保存在这里', '登录后自动同步到个人账号。未同步记录暂存在本机，联网后重试。访客记录仅保存在当前浏览器，合并前需确认。提交后保存答案、分项判题、提示使用情况、自评、卡点、错因和时间。草稿不保存。重做从空白开始，错题本可展开历次作答。修改或撤销自评不抹去判题记录。']
     ];
     for (const [h, p] of lines)
         content.append(create('h3', h, 'rule-title'), create('p', p));
@@ -8574,6 +8598,313 @@ for (const b of all('[data-report]')) {
         openReport(view);
     });
 }
+"use strict";
+var AnswerLog;
+(function (AnswerLog) {
+    const code = { right: 'r', wrong: 'w', shape: 's', empty: 'e', format: 'f' };
+    const grade = ['未自评', '需重练', '提示后会做', '独立解出'];
+    const verdict = { r: '正确', w: '错误', s: '形式不符', f: '无法识别', e: '未填' };
+    const prefix = pref + 'answer-v1:';
+    const guest = new Map();
+    let index = guest, scope = prefix + 'guest:', notify;
+    let fields = {};
+    const dirty = new Map();
+    const active = new Map();
+    const validTime = (n) => Number.isSafeInteger(n) && n > 0 && n < 8640000000000000;
+    function validEntry(id, x) {
+        if (!Array.isArray(x) || x.length !== 10)
+            return false;
+        const [key, t, entry, raw, marks, h, g, c, focus, u] = x;
+        return typeof key === 'string' && /^[a-f0-9]{32}$/.test(key) && validTime(t) && validTime(u) && u >= t
+            && !!places.get(id)?.some(el => el.dataset.entry === entry)
+            && Array.isArray(raw) && raw.length >= 1 && raw.length <= 5
+            && raw.every(a => typeof a === 'string' && a.length <= 112 && !/[\u0000-\u001f]/.test(a))
+            && typeof marks === 'string' && /^[rwsef]+$/.test(marks) && marks.length === raw.length
+            && [0, 1].includes(h) && [0, 1, 2, 3].includes(g) && Number.isInteger(c) && c >= 0 && c <= reasons.length
+            && Array.isArray(focus) && focus.length <= tagsOf(taskOf(id)).length
+            && focus.every(tag => tagsOf(taskOf(id)).includes(tag));
+    }
+    function add(id, row) {
+        const list = index.get(id) ?? new Map();
+        const old = list.get(row[0]);
+        if (old && old[9] >= row[9])
+            return false;
+        list.set(row[0], row);
+        index.set(id, list);
+        return true;
+    }
+    function store(id, row) {
+        if (!add(id, row))
+            return;
+        if (notify)
+            dirty.set(row[0], id);
+        try {
+            localStorage.setItem(scope + row[0], JSON.stringify([id, row]));
+        }
+        catch {
+            saved = false;
+            warning();
+        }
+        notify?.();
+    }
+    function load() {
+        try {
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (!k?.startsWith(scope))
+                    continue;
+                try {
+                    const [id, row] = JSON.parse(localStorage.getItem(k));
+                    if (!validEntry(id, row) || scope + row[0] !== k)
+                        throw Error();
+                    if (add(id, row) && notify)
+                        dirty.set(row[0], id);
+                }
+                catch {
+                    storageError = true;
+                    warning();
+                }
+            }
+        }
+        catch {
+            saved = false;
+            warning();
+        }
+    }
+    AnswerLog.load = load;
+    function signedIn(uid, onChange) {
+        notify = onChange;
+        scope = prefix + uid + ':';
+        index = new Map();
+        dirty.clear();
+        active.clear();
+        load();
+    }
+    AnswerLog.signedIn = signedIn;
+    AnswerLog.pending = () => dirty.size > 0;
+    AnswerLog.guestCount = () => guest.size;
+    function mergeGuest() {
+        for (const [id, rows] of guest)
+            for (const row of rows.values())
+                store(id, row);
+    }
+    AnswerLog.mergeGuest = mergeGuest;
+    function bind(table) { fields = table; }
+    AnswerLog.bind = bind;
+    AnswerLog.time = (id) => {
+        let t = 0;
+        for (const row of index.get(id)?.values() ?? [])
+            t = Math.max(t, row[1]);
+        return t;
+    };
+    AnswerLog.leaveTask = (id) => active.delete(id);
+    AnswerLog.ids = () => Array.from(index.keys());
+    AnswerLog.hasCause = (id, reason) => ordered(id).some(r => reasons[r[7] - 1] === reason);
+    function ordered(id) {
+        return [...index.get(id)?.values() ?? []].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]));
+    }
+    const reasonOf = (m) => m ? reasons.indexOf(m.cause) + 1 : 0;
+    const incomplete = (row) => /[ef]/.test(row[4]);
+    const wrong = (row) => !incomplete(row) && /[ws]/.test(row[4]);
+    function uniqueKey() {
+        return Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+    }
+    function submit(id, entry, values, results, helped, m) {
+        if (!values.some(x => x.trim()))
+            return;
+        const key = uniqueKey(), now = Date.now(), marks = results.map(r => code[r]).join('');
+        const raw = values.map(s => s.slice(0, 112).replace(/[\u0000-\u001f]/g, ' ').replace(/[\ud800-\udfff]/gu, '�'));
+        const rated = !/[ef]/.test(marks);
+        const mark = rated ? m : undefined;
+        const notes = mark && mark.grade !== 3 ? mark : undefined;
+        const row = [key, now, entry, raw, marks, Number(helped), mark?.grade ?? 0, reasonOf(notes), notes?.focus.slice() ?? [], now];
+        if (rated)
+            active.set(id, key);
+        store(id, row);
+    }
+    AnswerLog.submit = submit;
+    // 仅修订自评与卡点，保留提交时的原文、判题和提示使用情况。
+    function annotate(id, mark) {
+        const row = index.get(id)?.get(active.get(id) ?? '') ?? ordered(id).find(r => !incomplete(r));
+        if (!row)
+            return;
+        const edit = [...row];
+        edit[6] = mark?.grade ?? 0;
+        if (mark && mark.grade < 3) {
+            edit[7] = reasonOf(mark);
+            edit[8] = mark.focus.slice();
+        }
+        edit[9] = Math.max(row[9] + 1, Date.now());
+        store(id, edit);
+    }
+    AnswerLog.annotate = annotate;
+    // 只在拉取过远端版本后组装提交。自评有冲突时仍可合并两端的不同作答。
+    function pack(grades, remote) {
+        const batch = { ...grades };
+        for (const id of new Set([...Object.keys(grades), ...dirty.values()])) {
+            const rows = index.get(id);
+            if (!rows?.size)
+                continue;
+            const v = id in grades ? grades[id] : remote[id];
+            const value = v ? { ...v } : { grade: 1, time: 0, focus: [], cause: '', past: 0, unrated: true };
+            value.answersV1 = Array.from(rows.values());
+            batch[id] = value;
+        }
+        return batch;
+    }
+    AnswerLog.pack = pack;
+    function unpack(id, raw, mark) {
+        if (raw?.answersV1 !== undefined) {
+            if (!Array.isArray(raw.answersV1) || raw.answersV1.some(r => !validEntry(id, r)))
+                throw Error('history');
+        }
+        return raw?.unrated === true ? null : mark;
+    }
+    AnswerLog.unpack = unpack;
+    function receive(records) {
+        let changed = false;
+        for (const [id, value] of Object.entries(records)) {
+            for (const row of value?.answersV1 ?? []) {
+                if (add(id, row))
+                    changed = true;
+                const k = row[0];
+                if (dirty.get(k) !== id || index.get(id).get(k)[9] > row[9])
+                    continue;
+                dirty.delete(k);
+                try {
+                    const key = scope + k, raw = localStorage.getItem(key);
+                    if (raw && JSON.parse(raw)[1][9] <= row[9])
+                        localStorage.removeItem(key);
+                }
+                catch {
+                    storageError = true;
+                    warning();
+                }
+            }
+        }
+        return changed;
+    }
+    AnswerLog.receive = receive;
+    function el(tag, text, cls = '') {
+        const node = document.createElement(tag);
+        node.className = cls;
+        node.textContent = text;
+        return node;
+    }
+    function diagnose(mark, answer, field) {
+        if (mark === 's')
+            return '数值相符，检查题目限定的化简或表达形式。';
+        if (mark === 'e')
+            return '补齐这一项后再提交。';
+        if (mark === 'f')
+            return '检查括号、运算符和分隔符，分母不能为零。';
+        const key = field?.key.split('~')[0] ?? '';
+        if (key.startsWith('#'))
+            return '逐项代入或排除，再核对选项字母和题干中的正反要求。';
+        if (key.includes('&'))
+            return '分情况列出全部解，逐个代回原式，检查漏解和增根。';
+        if (key.includes(',')) {
+            const parts = answer.normalize('NFKC').replace(/[()]/g, '').split(/[,、]/);
+            if (field && parts.length === 2 && AnswerMath.check(parts.slice().reverse().join(','), field) === 'right')
+                return '交换两个分量后可以通过核对。请确认横纵坐标或两个所求量的顺序。';
+            if (field && parts.length === key.split(',').length) {
+                for (let i = 0; i < parts.length; i++) {
+                    const alternative = parts.slice();
+                    alternative[i] = '-(' + parts[i] + ')';
+                    if (AnswerMath.check(alternative.join(','), field) === 'right')
+                        return '第 ' + (i + 1) + ' 个分量取相反数后可以通过核对，请检查该项的符号和方向。';
+                }
+            }
+            return '按题意核对各分量的顺序、符号及对应条件。';
+        }
+        if (/[<>≤≥]/.test(key))
+            return '检查不等号方向，单独代入边界值判断能否取等号。';
+        if (field && /^[+\-−]?\d+(?:\.\d+)?$/.test(answer.trim()) && AnswerMath.check('-(' + answer + ')', field) === 'right')
+            return '相反数能通过核对。检查正负号、移项和方向约定。';
+        return '重新列出已知条件与所求量，把结果代回原条件核验。';
+    }
+    function card(id, row, n, correction) {
+        const [, t, entry, raw, marks, helped, self, cause, focus] = row;
+        const skip = incomplete(row), bad = wrong(row);
+        const state = skip ? '未判分' : bad ? '答错' : helped ? '看提示后答对' : '独立答对';
+        const root = el('section', '', 'al-card');
+        root.dataset.result = skip ? 'skip' : bad ? 'wrong' : 'right';
+        const head = el('div', '', 'al-top');
+        head.append(el('strong', '第 ' + n + ' 次作答' + (correction ? ' · 订正 ' + correction : '') + ' · ' + state), el('time', new Date(t).toLocaleString('zh-CN', { hour12: false })));
+        root.append(head);
+        const rule = fields[entry], parts = rule ? AnswerMath.fields(rule) : [];
+        const advice = new Set();
+        raw.forEach((a, i) => {
+            const m = marks[i], part = parts[i];
+            const line = el('div', '', 'al-line');
+            const desc = skip && m !== 'e' && m !== 'f' ? '未判分' : verdict[m];
+            line.dataset.code = skip ? 'skip' : m;
+            line.append(el('span', part?.label || (raw.length > 1 ? '第 ' + (i + 1) + ' 项' : '提交答案')), el('bdi', a || '未填写'), el('strong', desc));
+            root.append(line);
+            if (skip ? m === 'e' || m === 'f' : m !== 'r')
+                advice.add(diagnose(m, a, part));
+        });
+        const auto = bad ? 1 : helped ? 2 : 3;
+        const notes = [skip ? '未改动自评' : (auto === self ? '自评 · ' : '调整后自评 · ') + grade[self]];
+        if (helped && (bad || skip))
+            notes.push('看过提示');
+        if (rule?.startsWith('!'))
+            notes.push('只判关键结论');
+        if (cause)
+            notes.push('标记错因 · ' + reasons[cause - 1]);
+        if (focus.length)
+            notes.push('卡点 · ' + focus.map(titleOf).join('、'));
+        root.append(el('div', notes.join('　'), 'al-meta'));
+        if (advice.size) {
+            const q = taskOf(id);
+            root.append(el('div', (skip ? '填写提示　' : '建议排查　') + [...advice].join('') +
+                (skip ? '' : ' 可回顾「' + q.method + '」和「' + q.model + '」。'), 'al-hint'));
+        }
+        return root;
+    }
+    function append(parent, id) {
+        const rows = ordered(id);
+        if (!rows.length) {
+            parent.append(el('small', '仅有自评，未记录作答内容。', 'al-empty'));
+            return;
+        }
+        const box = el('details', '', 'al-history');
+        box.dataset.task = id;
+        const count = rows.filter(wrong).length;
+        box.append(el('summary', '作答与订正 · ' + rows.length + ' 次' + (count ? '　答错 ' + count + ' 次' : '')));
+        parent.append(box);
+        box.addEventListener('toggle', () => {
+            if (!box.open || box.childElementCount > 1)
+                return;
+            // 第一次出错后开始计订正次数，独立答对后再次练习另起一轮。
+            const rounds = [];
+            let nextRound = 0;
+            for (let j = rows.length - 1; j >= 0; j--) {
+                const row = rows[j];
+                rounds[j] = incomplete(row) ? 0 : nextRound;
+                if (!incomplete(row))
+                    nextRound = wrong(row) || row[5] ? nextRound + 1 : 0;
+            }
+            let i = 0;
+            const more = el('button', '查看更早记录', 'quiet');
+            more.type = 'button';
+            const next = () => {
+                const end = Math.min(rows.length, i + 8);
+                for (; i < end; i++)
+                    box.append(card(id, rows[i], rows.length - i, rounds[i]));
+                if (i < rows.length)
+                    box.append(more);
+                else
+                    more.remove();
+            };
+            more.onclick = next;
+            next();
+        });
+    }
+    AnswerLog.append = append;
+})(AnswerLog || (AnswerLog = {}));
+
+AnswerLog.load();
 for (const id of tasks.keys())
     restore(id);
 updateIndex();
@@ -12432,7 +12763,7 @@ function setupAccount() {
         soon();
     }
     function soon() { clearTimeout(timer); timer = window.setTimeout(sync, 750); }
-    function renderCloud() {
+    function renderCloud(historyChanged = false) {
         const list = one('#conflicts');
         list.replaceChildren();
         let changes = false;
@@ -12470,10 +12801,13 @@ function setupAccount() {
             if (report.open)
                 openReport(currentView === 'plan' ? 'weak' : currentView);
         }
+        else if (historyChanged && report.open && currentView === 'mistakes')
+            openReport('mistakes');
         merge.disabled = !ready;
+        if (ready && AnswerLog.pending()) soon();
         if (list.childElementCount)
             status('同题修改待确认 · 点账号处理');
-        else if (Object.keys(queue).length) {
+        else if (Object.keys(queue).length || AnswerLog.pending()) {
             status('有修改待同步');
             if (ready)
                 soon();
@@ -12549,12 +12883,13 @@ function setupAccount() {
         if (!login || busy || stopped)
             return;
         busy = true;
-        const batch = {};
+        const grades = {};
         if (ready)
             for (const [id, p] of Object.entries(queue)) {
                 if (same(p.base, remote[id] ?? null))
-                    batch[id] = p.value;
+                    grades[id] = p.value;
             }
+        const batch = ready ? AnswerLog.pack(grades, remote) : {};
         const send = () => call('/rest/v1/rpc/math_sync', { expected: revision, changes: batch }, login.access_token);
         try {
             let reply;
@@ -12573,11 +12908,11 @@ function setupAccount() {
             if (!Number.isSafeInteger(reply.revision) || reply.revision < revision)
                 throw Error();
             for (const [id, x] of Object.entries(reply.records))
-                next[id] = valid(id, x);
+                next[id] = AnswerLog.unpack(id,x,valid(id, x));
             for (const [id, p] of Object.entries(queue)) {
                 if (same(p.value, next[id] ?? null))
                     delete queue[id];
-                else if (reply.ok && id in batch)
+                else if (reply.ok && id in grades)
                     p.base = next[id] ?? null;
             }
             const first = !ready;
@@ -12585,11 +12920,19 @@ function setupAccount() {
             revision = reply.revision;
             ready = true;
             remember();
-            renderCloud();
+            renderCloud(AnswerLog.receive(reply.records) || first);
             if (first)
                 position?.();
         }
         catch (e) {
+            if (e instanceof Error && e.message === 'history') {
+                status('作答记录格式异常 · 已暂停同步，请保留本机记录');
+                return;
+            }
+            if (e instanceof Error && ['400','413'].includes(e.message) && Object.keys(batch).length) {
+                status('未同步 · 云端未接受记录，请检查容量并保留本机数据');
+                return;
+            }
             if (e instanceof Error && ['400', '401', '403'].includes(e.message)) {
                 leave();
                 location.reload();
@@ -12612,8 +12955,9 @@ function setupAccount() {
         one('#signed').hidden = false;
         one('#identity').textContent = login.user.email;
         one('#accountopen').textContent = '我的账号';
-        merge.hidden = !guest.size;
-        merge.textContent = '合并本机原有的 ' + guest.size + ' 条自评';
+        AnswerLog.signedIn(id, () => {status('有修改待同步');soon()});
+        merge.hidden = !guest.size && !AnswerLog.guestCount();
+        merge.textContent = '合并本机原有的 ' + guest.size + ' 条自评及 ' + AnswerLog.guestCount() + ' 题作答记录';
         window.addEventListener('storage', watchDevice);
         position = resumeStudy(async () => {
             const profile = await call('/auth/v1/user', undefined, login.access_token, 'GET');
@@ -12633,8 +12977,9 @@ function setupAccount() {
         document.addEventListener('visibilitychange', () => { void sync(); });
     }
     merge.onclick = () => {
-        if (!ready || !confirm('把原有自评及错因复制到 ' + login.user.email + '？原记录保留，有差异的题目将逐题确认。'))
+        if (!ready || !confirm('把本机访客的自评、错因及已提交的答案与判题记录复制到 ' + login.user.email + '？原记录保留，有差异的题目将逐题确认。'))
             return;
+        AnswerLog.mergeGuest();
         for (const [id, x] of guest)
             if (!queue[id] && !same(x, remote[id]))
                 queue[id] = { base: null, value: x };
@@ -12657,7 +13002,7 @@ function setupAccount() {
     one('#syncnow').onclick = () => void sync();
     one('#accountopen').onclick = () => box.showModal();
     one('#signout').onclick = () => {
-        if ((Object.keys(queue).length || one('#resumeHint').textContent) && !confirm('还有未同步记录，退出后需用同一账号登录继续同步。确认退出？'))
+        if ((Object.keys(queue).length || AnswerLog.pending() || one('#resumeHint').textContent) && !confirm('还有未同步记录，退出后需用同一账号登录继续同步。确认退出？'))
             return;
         leave();
         void call('/auth/v1/logout?scope=local', {}, login.access_token).catch(() => { });
@@ -14882,6 +15227,23 @@ var AnswerMath;
 "use strict";
 (() => {
     const table = JSON.parse(document.getElementById('answer-keys').textContent);
+    AnswerLog.bind(table);
+    const submitted = new Set();
+    // 真题核对页仍可对照本轮推导，离开核对页再做题时不回填。
+    const scratch = new Set();
+    clearSubmitted = () => {
+        for (const clear of submitted)
+            clear();
+        submitted.clear();
+        for (const t of scratch) {
+            if (location.hash.endsWith('/exam/6') && t.closest('.exam'))
+                continue;
+            t.value = '';
+            scratch.delete(t);
+        }
+    };
+    window.addEventListener('pageshow', event => { if (event.persisted)
+        clearSubmitted?.(); });
     const gradeNames = ['未自评', '需重练', '提示后会做', '独立解出'];
     const createNode = (tag, cls, text = '') => {
         const n = document.createElement(tag);
@@ -14915,6 +15277,8 @@ var AnswerMath;
             reset();
         drafts.clear();
         seen.clear();
+        submitted.clear();
+        scratch.clear();
         for (const t of document.querySelectorAll('.write textarea'))
             t.value = '';
         for (const t of document.querySelectorAll('.myanswer'))
@@ -15033,7 +15397,7 @@ var AnswerMath;
                     };
                     pad.append(key);
                 }
-                pad.append(createNode('div', 'ma-meta', '分数用 /，乘方用 ^，根号可写 sqrt( )。多根用逗号，多点用分号。只填结论，省略单位和推导。提交后按对错和是否看过提示更新自评。重新作答会收起提示，保留原自评，直到再次提交。答案原文不保存。'));
+                pad.append(createNode('div', 'ma-meta', '分数用 /，乘方用 ^，根号可写 sqrt( )。多根用逗号，多点用分号。只填结论，省略单位和推导。提交后按对错和是否看过提示更新自评。重新作答会收起提示，保留原自评，直到再次提交。已提交的答案和判题记录可在错题本展开查看，推导草稿不保存。'));
                 group.after(pad);
             }
             else
@@ -15048,7 +15412,8 @@ var AnswerMath;
         const result = createNode('div', 'ma-result');
         result.setAttribute('role', 'status');
         actions.append(submit, retry, grade);
-        box.append(actions, result);
+        box.append(actions, result, createNode('div', 'ma-save', document.getElementById('accountbox') ?
+            '提交后保存答案与判题。访客仅存本机，登录后同步。' : '提交后保留在本机，可在错题本查看。'));
         let picker;
         let feedbackLead = '';
         const refresh = (g) => {
@@ -15083,7 +15448,7 @@ var AnswerMath;
                 picker.hidden = !picker.hidden;
             grade.setAttribute('aria-expanded', String(!picker.hidden));
         };
-        let last = '';
+        let last = '', lastClick = -Infinity;
         function clearResult() {
             feedbackLead = '';
             result.textContent = '';
@@ -15100,6 +15465,7 @@ var AnswerMath;
             clearResult();
             fold();
             last = '';
+            lastClick = -Infinity;
             for (const input of inputs)
                 input.value = '';
             retry.hidden = true;
@@ -15109,11 +15475,24 @@ var AnswerMath;
                 tools.setAttribute('aria-expanded', 'false');
             }
         }
+        const work = slot.closest('.exam,.m-block');
+        function restart() {
+            if (last)
+                seen.delete(id);
+            AnswerLog.leaveTask(id);
+            reset();
+        }
         retry.onclick = () => {
             for (const hint of hints)
                 hint.open = false;
             seen.delete(id);
-            reset();
+            restart();
+            submitted.delete(restart);
+            if (work)
+                for (const t of work.querySelectorAll('.write textarea')) {
+                    if (scratch.delete(t))
+                        t.value = '';
+                }
             inputs[0].focus();
         };
         box.oninput = () => { drafts.add(reset); clearResult(); retry.hidden = false; };
@@ -15132,7 +15511,19 @@ var AnswerMath;
         submit.onclick = () => {
             drafts.add(reset);
             fold();
-            const signature = JSON.stringify(inputs.map(input => input.value.trim()));
+            const values = inputs.map(input => input.value);
+            const signature = JSON.stringify(values.map(s => s.trim()));
+            const duplicate = signature === last;
+            const now = performance.now();
+            if (duplicate && now - lastClick < 450 && box.dataset.state)
+                return;
+            const helped = seen.has(id) || hints.some(h => h.open);
+            submitted.add(restart);
+            if (work && values.some(s => s.trim()))
+                for (const t of work.querySelectorAll('.write textarea'))
+                    scratch.add(t);
+            lastClick = now;
+            last = signature;
             clearResult();
             const grades = inputs.map((input, i) => AnswerMath.check(input.value, fields[i]));
             const invalid = grades.findIndex(v => v === 'empty' || v === 'format');
@@ -15147,18 +15538,17 @@ var AnswerMath;
             });
             retry.hidden = false;
             if (invalid >= 0) {
+                AnswerLog.submit(id, entry, values, grades, helped);
                 result.textContent = '本次未判分，自评保持不变。';
                 box.dataset.state = 'pending';
                 inputs[invalid].focus();
                 return;
             }
-            const helped = seen.has(id) || hints.some(h => h.open);
             const g = wrong >= 0 ? 1 : helped ? 2 : 3;
-            const duplicate = signature === last;
             // 同一答案的重复提交不能取消自评，也不能覆盖刚做的人工修正。
-            if (!duplicate && statusOf(id) !== g)
-                assess(id, g, slot);
-            last = signature;
+            if (!duplicate)
+                assess(id, g, slot, true);
+            AnswerLog.submit(id, entry, values, grades, helped, attempts.get(id));
             box.dataset.state = wrong >= 0 ? 'wrong' : 'right';
             const msg = wrong >= 0 ? (grades.length > 1 ? '有 ' + grades.filter(r => r !== 'right').length + ' 项需要订正。' : '答案还不对。') :
                 (partial ? '所填结论正确。' : grades.length > 1 ? '各项都正确。' : '回答正确。');
