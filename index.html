@@ -8689,7 +8689,11 @@ var AnswerLog;
                 store(id, row);
     }
     AnswerLog.mergeGuest = mergeGuest;
-    function bind(table) { fields = table; }
+    let superseded;
+    function bind(table, onSuperseded) {
+        fields = table;
+        superseded = onSuperseded;
+    }
     AnswerLog.bind = bind;
     AnswerLog.time = (id) => {
         let t = 0;
@@ -8764,7 +8768,10 @@ var AnswerLog;
     function receive(records) {
         let changed = false;
         for (const [id, value] of Object.entries(records)) {
-            for (const row of value?.answersV1 ?? []) {
+            const local = active.get(id);
+            const current = local ? index.get(id)?.get(local) : undefined;
+            const remoteRows = value?.answersV1 ?? [];
+            for (const row of remoteRows) {
                 if (add(id, row))
                     changed = true;
                 const k = row[0];
@@ -8781,10 +8788,31 @@ var AnswerLog;
                     warning();
                 }
             }
+            // 仅在本次答案已获云端确认、且同题出现更晚的已判作答后清理旧反馈。
+            // 同次提交回传、错因编辑、未判分、并发未上传的答案均不应清空输入。
+            if (current && remoteRows.some(r => r[0] === local) &&
+                remoteRows.some(r => r[1] > current[1] && !incomplete(r))) {
+                active.delete(id);
+                superseded?.(id);
+            }
         }
         return changed;
     }
     AnswerLog.receive = receive;
+    // 在阅读错题时同步，保留本轮主动展开的题目。退出错题本后仍从收起状态开始。
+    function refreshBook(report, draw) {
+        const opened = new Set(Array.from(report.querySelectorAll('details.al-history[open]'), b => b.dataset.task));
+        const top = report.scrollTop;
+        draw();
+        for (const box of report.querySelectorAll('details.al-history')) {
+            if (opened.has(box.dataset.task))
+                box.open = true;
+        }
+        if (opened.size)
+            requestAnimationFrame(() => { if (report.open)
+                report.scrollTop = top; });
+    }
+    AnswerLog.refreshBook = refreshBook;
     function el(tag, text, cls = '') {
         const node = document.createElement(tag);
         node.className = cls;
@@ -12799,10 +12827,12 @@ function setupAccount() {
             plan = undefined;
             refreshStudy();
             if (report.open)
-                openReport(currentView === 'plan' ? 'weak' : currentView);
+                if(currentView === 'mistakes' && ready)
+                    AnswerLog.refreshBook(report,()=>openReport('mistakes'));
+                else openReport(currentView === 'plan' ? 'weak' : currentView);
         }
         else if (historyChanged && report.open && currentView === 'mistakes')
-            openReport('mistakes');
+            AnswerLog.refreshBook(report,()=>openReport('mistakes'));
         merge.disabled = !ready;
         if (ready && AnswerLog.pending()) soon();
         if (list.childElementCount)
@@ -12956,6 +12986,7 @@ function setupAccount() {
         one('#identity').textContent = login.user.email;
         one('#accountopen').textContent = '我的账号';
         AnswerLog.signedIn(id, () => {status('有修改待同步');soon()});
+        if(report.open && currentView === 'mistakes') report.close();
         merge.hidden = !guest.size && !AnswerLog.guestCount();
         merge.textContent = '合并本机原有的 ' + guest.size + ' 条自评及 ' + AnswerLog.guestCount() + ' 题作答记录';
         window.addEventListener('storage', watchDevice);
@@ -15227,7 +15258,11 @@ var AnswerMath;
 "use strict";
 (() => {
     const table = JSON.parse(document.getElementById('answer-keys').textContent);
-    AnswerLog.bind(table);
+    const stale = new WeakMap();
+    AnswerLog.bind(table, id => {
+        for (const slot of places.get(id) ?? [])
+            stale.get(slot)?.();
+    });
     const submitted = new Set();
     // 真题核对页仍可对照本轮推导，离开核对页再做题时不回填。
     const scratch = new Set();
@@ -15482,6 +15517,19 @@ var AnswerMath;
             AnswerLog.leaveTask(id);
             reset();
         }
+        stale.set(slot, () => {
+            if (!last)
+                return;
+            // 输入事件已移除判题状态，说明上次提交后又有编辑，保留未提交的草稿。
+            if (box.dataset.state !== 'pending' && box.dataset.state) {
+                restart();
+                submitted.delete(restart);
+            }
+            else {
+                last = '';
+                lastClick = -Infinity;
+            }
+        });
         retry.onclick = () => {
             for (const hint of hints)
                 hint.open = false;
