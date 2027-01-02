@@ -1086,6 +1086,34 @@ button.jt-hint{font-size:13px;background:#f1f8f7;font-weight:600;margin:6px 0;di
 .nt-score{padding:6px 0;border-top:1px solid var(--jb)}
 #jt-latest button,#jt-nation button{white-space:normal;text-align:left}
 @media(max-width:520px){.nt-course{padding:8px}.nt-course .p-task{padding:8px}.nt-course .grade-slot{max-width:100%}}
+</style><style>.math-answer{max-width:100%;min-width:0;margin:14px 0 12px;padding:12px 14px;border:1px solid #c8dadd;border-left:3px solid var(--key);background:#f8fbfa;border-radius:10px;text-align:left;font-size:14px;line-height:1.55;font-weight:400;color:var(--ink);letter-spacing:normal}
+.math-answer [hidden]{display:none!important}
+.math-answer .ma-head,.math-answer .ma-actions,.math-answer .ma-pick,.math-answer .ma-pad{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.math-answer .ma-head{justify-content:space-between;margin-bottom:6px}
+.math-answer button{font:inherit;font-size:13px;font-weight:600;line-height:1.45;color:#225561;border:1px solid #c6d8dc;background:#fff;padding:7px 11px;min-height:36px;min-width:0;border-radius:8px;cursor:pointer;width:auto;max-width:100%;margin:0}
+.math-answer .ma-tools,.math-answer .ma-grade{padding:4px;min-height:30px;color:var(--accent);border:0;background:transparent}
+.math-answer .ma-grade{margin-left:auto}
+.math-answer .ma-grade[data-level="1"],.math-answer[data-state="wrong"] .ma-result,.math-answer .ma-tip{color:#a42b40}
+.math-answer .ma-grade[data-level="2"]{color:#97490a}
+.math-answer .ma-submit,.math-answer .ma-pick [aria-pressed=true]{background:#125d60;color:white;border-color:#125d60}
+.math-answer .ma-pad,.math-answer .ma-pick{margin-top:9px}
+.math-answer .ma-pad button{font-size:16px;min-width:34px;padding:6px}
+.math-answer button:hover{box-shadow:inset 0 0 0 1px currentColor}
+.math-answer :is(input,button):focus-visible{outline:3px solid #3772b3;outline-offset:2px}
+.math-answer .ma-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px;align-items:start}
+.math-answer .ma-line{display:flex;flex-direction:column;gap:3px;font-weight:500;font-size:14px;margin:0;width:100%;min-width:0}
+.math-answer input.ma-value{display:block;width:100%;max-width:100%;min-width:0;height:42px;padding:7px 10px;background:white;border:1px solid #a4bdc2;border-radius:7px;font:inherit;font-size:16px;color:var(--ink);margin:0}
+.math-answer .ma-value::placeholder{font-size:13px;color:#607581;opacity:1}
+.math-answer .ma-value[aria-invalid=true]{border-color:#b6344c}
+.math-answer .ma-value[data-marked=right]{border-color:#177559}
+.math-answer .ma-value[data-marked=right]+.ma-tip,.math-answer[data-state="right"] .ma-result{color:#106648}
+.math-answer .ma-result:not(:empty){margin-top:8px;font-size:14px}
+.math-answer .ma-meta,.math-answer .ma-tip{font-size:13px}
+.math-answer .ma-meta{color:#465e69;margin-bottom:6px}
+.math-answer .ma-actions{margin-top:9px}
+.math-answer .ma-tip:empty{display:none}
+@media(max-width:550px){.math-answer{padding:10px}.math-answer button{min-height:40px}.math-answer .ma-tools,.math-answer .ma-grade{min-height:36px}.math-answer .ma-actions{gap:4px}.math-answer .ma-submit,.math-answer .ma-retry{padding:7px 9px}}
+@media print{.math-answer{display:none!important}}
 </style></head>
 <body><a class="skip" href="#study">跳到学习内容</a>
 <header><div class="wrap between"><div class="brand"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 38 38"><path d="M3 8h32" stroke="#c15c0e" stroke-width="3"/><circle cx="12" cy="8" r="5" fill="#c15c0e" stroke="white" stroke-width="1.4"/><path d="M3 19h32" stroke="#08717c" stroke-width="3"/><circle cx="26" cy="19" r="5" fill="#08717c" stroke="white" stroke-width="1.4"/><path d="M3 30h32" stroke="#b02644" stroke-width="3"/><circle cx="16" cy="30" r="5" fill="#b02644" stroke="white" stroke-width="1.4"/></svg><h1>初中数学<span>知识图谱</span></h1></div>
@@ -7412,7 +7440,7 @@ for (const topButton of all('.uptop,#top'))
         byCode(currentKey).focus({ preventScroll: true });
         window.scrollTo(0, 0);
     });
-// 只记录学习者主动点击的自评和卡点。草稿保留在本页的输入框，绝不上传或持久化。
+// 记录提交判题或手动选择的自评和卡点。草稿保留在本页的输入框，绝不上传或持久化。
 const examStates = ['未标记', '需重练', '提示后会做', '已独立解出'];
 const messages = ['请选择符合这次作答的情况。', '从第一个没写出来的步骤重练，再合上答案重做。', '先记下哪一步需要提示，下次从独立作答开始。', '可以更换一个条件试试，确认解法仍然成立。'];
 const grades = new Map();
@@ -8063,9 +8091,11 @@ function focusButtons(id, body) {
     body.append(caption, region, note);
     say();
 }
+let answerNotice, clearAnswerDrafts;
 function renderSlot(el, expand = false) {
     const id = el.dataset.assess;
     const g = statusOf(id);
+    answerNotice?.(el, g);
     for (const b of all('[data-mark]', el))
         b.setAttribute('aria-pressed', String(Number(b.dataset.mark) === g));
     const info = one('.skill-info', el);
@@ -12179,6 +12209,7 @@ lab('grade6000', 'c6/m/3', '从两种售价到最低加工量', 'Mc6-3', '企业
 function resumeStudy(read, write, uid, active) {
     const key = pref + 'position:' + uid, go = one('#resumeGo'), hint = one('#resumeHint');
     const routes = new Map();
+    const entrySlots = new Map();
     for (const [id, q] of tasks)
         routes.set(q.url, id);
     for (const a of all('a[href^="#"]')) {
@@ -12206,6 +12237,7 @@ function resumeStudy(read, write, uid, active) {
     }
     for (const slots of places.values())
         for (const el of slots) {
+            entrySlots.set(el.dataset.entry, el);
             const url = target(el);
             routes.set(url, el.dataset.assess);
             if ('LXT'.includes(el.dataset.entry[0]))
@@ -12324,7 +12356,9 @@ function resumeStudy(read, write, uid, active) {
             return;
         const el = ev.target;
         const region = el.closest('.p-task,.p-unit,[data-warm],[data-split],.exercise,.boost,.stage,.micro,.more-work,.m-reflect,.judge');
-        const slot = el.closest('.grade-slot') ?? region?.querySelector('.grade-slot');
+        const answerEntry = el.closest('.math-answer')?.dataset.answer;
+        const slot = answerEntry ? entrySlots.get(answerEntry) :
+            el.closest('.grade-slot') ?? region?.querySelector('.grade-slot');
         if (slot)
             save(target(slot));
         else if (el.closest('#study'))
@@ -12470,6 +12504,7 @@ function setupAccount() {
         one('#loginScope').textContent = persistent ? '此设备已记住登录。退出账号后会清除此设备的登录状态。' : '仅此标签页登录。';
     }
     function leave() {
+        clearAnswerDrafts?.();
         stopped = true;
         sessionStorage.removeItem(sessionKey);
         if (persistent && login && JSON.parse(localStorage.getItem(deviceKey) ?? 'null')?.user?.id === login.user.id)
@@ -12567,6 +12602,7 @@ function setupAccount() {
         }
     }
     function start() {
+        clearAnswerDrafts?.();
         guest = structuredClone(attempts);
         const id = login.user.id;
         const prior = JSON.parse(localStorage.getItem(queuePrefix + id) ?? '{}');
@@ -14519,5 +14555,620 @@ setupAccount();
         box.querySelector('button').addEventListener('click', () => { el.value = String(initial); draw(); });
         draw();
     }
+})();
+</script><script id="answer-keys" type="application/json">{"Qc1.1":"-4","Qc1.2":"-3~-3\u003e-7","Qc1.6":"-7\u00261","Qc1.3":"6","Qc1.4":"!结果:2","Qc1.5":"否~-4,4","Qc1.7":"3.06*10^5","Qc2.1":"4a+3","Qc2.2":"各项:2x^2\u0026-3x\u00261;次数:2","Qc2.3":"3ab\u00262ba~1\u00262~前两个~前两项","Qc2.4":"6-2x","Qc2.5":"7","Qc2.6":"14","Qc3.1":"是","Qc3.2":"x-3=8","Qc3.6":"t+2","Qc3.3":"!两边同时加:4","Qc3.4":"3","Qc3.5":"否","Qc3.7":"乙","Qc4.1":"5\u0026-5","Qc4.2":"否~5","Qc4.3":"-3","Qc4.4":"√3","Qc4.5":"小~小于~更小","Qc4.6":"1.41","Qc5.1":"否","Qc5.2":"!替换的字母:#y;代入式:2x","Qc5.3":"!两式相减得:4y=4","Qc5.4":"7","Qc5.6":"本数:x+y=10;金额:8x+5y=68","Qc5.5":"!x,y,z:3,4,2","Qc6.1":"n为人数:n\u003e=6;n为人数（超过）:n\u003e6","Qc6.2":"a-3\u003cb-3~\u003c","Qc6.3":"x\u003e-3","Qc6.4":"!公共范围:-1\u003cx\u003c=2","Qc6.5":"2\u00263\u00264","Qc6.6":"3","Qc7.1":"否","Qc7.6":"-8x^6y^3","Qc7.2":"否","Qc7.3":"展开式:x^2-x-6","Qc7.4":"前式展开式:x^2-9;后式展开式:x^2-6x+9","Qc7.7":"较大数、较小数:9,8","Qc7.5":"因式分解:2(x-3)(x+3)","Qc7.8":"因式分解:2x(x+2)(x-2)","Qc8.1":"1","Qc8.2":"否","Qc8.3":"3/(2x)","Qc8.6":"否","Qc8.4":"限制:x!=1","Qc8.5":"!增根:1","Qc8.7":"2","Qc9.1":"x\u003c=2","Qc9.2":"-x","Qc9.3":"36","Qc9.4":"3√2,√2","Qc9.6":"分母有理化:√3-1","Qc9.5":"是~5√3","Qc10.1":"2,-5,0","Qc10.2":"!会丢掉的根:0","Qc10.6":"0\u00263","Qc10.3":"16","Qc10.4":"4","Qc10.7":"1","Qc10.5":"x^2-7x+10=0","Qc10.8":"4","Qc10.9":"0.2","Qf1.1":"-3,2","Qf1.2":"不在任何象限~无~y轴负半轴~不属于任何象限~没有~y轴上~y轴","Qf1.6":"到 x 轴、y 轴:4,3","Qf1.3":"2,2","Qf1.7":"9","Qf1.4":"否","Qf1.5":"否","Qf2.1":"是","Qf2.2":"向右~右~右下~向右下","Qf2.3":"2","Qf2.6":"-2x+7","Qf2.4":"前者较高:x\u003e3;后者较高:x\u003c3","Qf2.7":"x\u003e6","Qf2.5":"否","Qf2.8":"总路程（用 t 表示）:t+3","Qf3.1":"!共同的 y 值:4","Qf3.2":"向下~下","Qf3.3":"顶点式:(x+3)^2-4","Qf3.6":"2(x+3)^2+1","Qf3.7":"-(x-1)^2+4","Qf3.4":"否~1","Qf3.8":"2","Qf3.5":"2","Qf3.9":"2(x-1)(x-5)","Qf4.1":"-6","Qf4.6":"-1","Qf4.2":"否","Qf4.3":"减小~减少~变小~递减~下降","Qf4.4":"12","Qf4.7":"2","Qf4.5":"1","Qg1.1":"6","Qg1.2":"0,1,2","Qg1.6":"5","Qg1.3":"37~37,37","Qg1.7":"77","Qg1.4":"3","Qg1.5":"1080","Qg1.8":"30,150","Qg2.1":"38,142","Qg2.2":"4","Qg2.3":"内错角","Qg2.4":"117","Qg2.6":"南偏西35°~南偏西35~南偏西三十五度","Qg2.5":"两直线平行~平行~两条直线平行","Qg3.1":"否","Qg3.2":"平行于哪条边:#BC~#CB","Qg3.3":"70","Qg3.6":"53","Qg3.4":"否","Qg3.7":"8","Qg3.5":"70~70,70","Qg3.8":"2~40\u0026100","Qg3.9":"5","Qg4.1":"#EF~#FE","Qg4.2":"!公共边:#AD~#DA;被平分的边:#BC~#CB","Qg4.3":"否","Qg4.6":"#BAC=EDF~#CAB=FDE~#A=D~#BAC=FDE~#CAB=EDF","Qg4.4":"是","Qg4.7":"是","Qg4.5":"#E~#E=52~#E=52°","Qg5.1":"垂直平分~垂直平分线~中垂线","Qg5.2":"7","Qg5.6":"垂直平分~垂直平分线~中垂线","Qg5.3":"!两弧需要几个交点:2","Qg5.4":"角平分线上~角平分线~在角平分线上","Qg5.5":"!把 A 翻到另一侧的变换:轴对称~对称~反射~镜像","Qg6.1":"#AC~#CA","Qg6.2":"25","Qg6.3":"!展开化简:a^2+b^2","Qg6.4":"12","Qg6.6":"9","Qg6.7":"5","Qg6.5":"是","Qg7.1":"否","Qg7.2":"8","Qg7.3":"是","Qg7.4":"正方形","Qg7.6":"是","Qg7.7":"16","Qg7.8":"2√2","Qg7.5":"12","Qg8.1":"否","Qg8.2":"3√2","Qg8.6":"3√2","Qg8.3":"否~不变","Qg8.4":"-2,3","Qg8.7":"3,2","Qg8.5":"否","Qg9.1":"否","Qg9.6":"相等~一样长~是","Qg9.2":"7~7,7","Qg9.7":"5","Qg9.3":"50","Qg9.8":"8","Qg9.4":"1","Qg9.9":"1","Qg9.10":"7,32","Qg9.5":"2π,6π","Qg10.1":"2/5","Qg10.2":"是","Qg10.6":"是","Qg10.3":"相似~相似三角形","Qg10.7":"7","Qg10.4":"9","Qg10.8":"4","Qg10.5":"8","Qg11.1":"#AC~#CA","Qg11.2":"3/5,4/5,3/4","Qg11.3":"!对边和邻边的关系:相等~等长~一样长","Qg11.6":"4/3","Qg11.4":"正弦~#sin~#sin30°","Qg11.5":"1/4","Qg11.7":"10","Qg12.1":"平行投影","Qg12.2":"长和宽~长宽~长、宽~长与宽~长,宽","Qg12.6":"4π\u00265","Qg12.3":"高~高度~高平齐","Qg12.7":"4","Qg12.4":"4","Qg12.5":"否~不变","Z1":"否","Z57":"8.2*10^-4","Z58":"4*10^-2","Z2":"a:2;和:-2x^2y","Z3":"4","Z4":"3x-1=8~第一式~1~第一个","Z5":"!判断:是","Z6":"2,3","Z7":"12","Z8":"7","Z9":"!x:14/5","Z10":"比较符号:\u003c;差:-1","Z11":"2,4","Z12":"有理数:7\u0026.25;无理数:π\u0026√2","Z13":"!是否成立:否","Z14":"2,5,3","Z15":"4,5,6","Z16":"否","Z17":"3-a\u003e3-b~\u003e","Z18":"-1","Z19":"-6a^5b^5","Z20":"10","Z59":"9x^4","Z21":"1,4","Z22":"x:2;值:1.5","Z23":"化简:(x+1)/(x-1);选 x:-1;值:0","Z24":"2,0","Z60":"4","Z25":"!第一点:-1,-3;第二点:0,-1;第三点:1,1","Z26":"!能否连线:否","Z27":"x=1~1","Z28":"是","Z29":"是否唯一:否;限制范围:0\u003c=x\u003c=2~-2\u003c=x\u003c=0","Z65":"解析式:4-(x-4)^2/4;范围:0\u003c=x\u003c=8","Z66":"1,4","Z30":"2\u00264~第二四象限~第二、四象限~二四~二、四","Z31":"3\u00264\u00265","Z32":"6,3","Z33":"-10","Z34":"60","Z67":"6,6~6","Z35":"是","Z36":"3","Z37":"52","Z38":"165","Z61":"*","Z39":"面积:60;斜边:对角线~13","Z40":"41","Z41":"!相邻两锐角之和:90","Z42":"*","Z43":"是","Z44":"否","Z45":"*","Z46":"!D:1,3","Z47":"7","Z48":"*","Z49":"向左~左","Z50":"180","Z51":"否","Z69":"6.5","Z52":"90,9π","Z71":"!DF:10","Z70":"10","Z53":"4,8","Z54":"-4,6","Z55":"2\u002610","Z62":"3/5,3/5","Z63":"12/5,12/13","Z56":"24,10","Z68":"20","Z64":"8","ZRnatqd-w1":"-4","ZRnatqd-w2":"4,4,4,6","ZRnatqd":"#C~-1\u003c=x\u003c=2","ZRwh24-21-w1":"起初:7,7;改后:3,7","ZRwh24-21-w2":"距离和（一般式）:abs(t-2)+abs(8-2t);最小值:2","ZRwh24-21":"⑴ 秒数:4\u00266;⑵ 最小值:3","ZRwx11":"3","ZRa8000860-22-w1":"距离:900-150t;相遇时刻:6","ZRa8000860-22-w2":"4\u00268","ZRa8000860-22":"⑴ 距离、m:3600,6;⑵ 解析式:600x-3600;⑶ 分钟:5\u00267\u002620","ZRnatdy-w1":"a!=0","ZRnatdy-w2":"1,2","ZRnatdy":"k\u003c=-1","ZRwx8":"#D","ZRwx12":"因式分解:a(b-2)(b+2)","ZRwx5":"#A~2","ZRa5583574-8-w1":"无解","ZRa5583574-8-w2":"0\u00261/3","ZRa5583574-8":"#D~-1\u00263","ZRa6719429-6-w1":"化简:8/(x-2);限制:x!=2","ZRa6719429-6-w2":"正解条件:a\u003e-3;排除条件:a!=0","ZRa6719429-6":"#C","ZRnatsh-w1":"填写共轭式:√7+2","ZRnatsh-w2":"1-√3","ZRnatsh":"-√3","ZRzz19-18-w1":"被减数、减数:1/7,1/8","ZRzz19-18-w2":"125/24","ZRzz19-18":"2019-1/2019","ZRbz18-20-w1":"7/6","ZRbz18-20-w2":"15/4","ZRbz18-20":"99/10","ZRdz24-17-w1":"1/12","ZRdz24-17-w2":"7/6","ZRdz24-17":"120/11","ZRbj18-20-w1":"(√11-3)/2","ZRbj18-20-w2":"2","ZRbj18-20":"按订正版:(√2019-1)/2","ZRchain30-w1":"(√13-3)/2","ZRchain30-w2":"(√21-3)/2","ZRchain30":"5","ZRsh25-19-w1":"√7-1","ZRsh25-19-w2":"-2","ZRsh25-19":"5","ZRwx19":"(3+√5)/2\u0026(3-√5)/2","ZRwx18":"图 1:存在~是;图 2:0\u003cm\u003c√17","ZRbz19-26-w1":"-x+3","ZRbz19-26-w2":"最大值:2√2;P:2,4","ZRbz19-26":"⑴ 直线:-x+4;⑵① P:6,5/2;最大距离:9√2/4;⑵② 所有正弦值:5√34/34\u0026√2/10","ZRls-25-w1":"4,2√2","ZRls-25-w2":"0\u00261","ZRls-25":"⑴ 抛物线:x^2+2x-3;⑵ 最大垂距:9√2/8;⑶ 所有 Q:-1,2\u0026-1,-1","ZRnatms-w1":"n:4;直线:-1.5x+9;范围:2\u003cx\u003c4","ZRnatms-w2":"P:0,4;最小值:3√5","ZRnatms":"⑴ 一次函数:-2x+8;反比例函数:6/x;⑵ P:0,5;⑶ a:6\u002610","ZRnatyb-w1":"2,3","ZRnatyb-w2":"P:11/3,0;最小周长:5+√17","ZRnatyb":"⑴ 反比例:6/x;一次函数:-x/2+4;⑵ 最小周长:4√2+2√5","ZRnatls-w1":"2","ZRnatls-w2":"5","ZRnatls":"⑴ 直线:-x/2+4;双曲线:6/x;⑵ 范围:2\u003cx\u003c6;⑶ C:5,0;最小周长:4√2+2√5","ZRa5643797-14-w1":"6,10","ZRa5643797-14-w2":"最小值:12;取等时 x:3","ZRa5643797-14":"4√n","ZRwx13":"60","ZRa6688080-5-w1":"35","ZRa6688080-5-w2":"60","ZRa6688080-5":"#C~70","ZRwh24-13-w1":"88","ZRwh24-13-w2":"55","ZRwh24-13":"50","ZRa6688072-6-w1":"60","ZRa6688072-6-w2":"75","ZRa6688072-6":"#B~80","ZRa5658042-7-w1":"60,120","ZRa5658042-7-w2":"30","ZRa5658042-7":"#B~20","ZRa6627865-9-w1":"80","ZRa6627865-9-w2":"54,36","ZRa6627865-9":"#B~55","ZRa6682120-24-w1":"平行四边形","ZRa6682120-24-w2":"24","ZRa6682120-24":"!⑵ 周长:16","ZRa6809445-17-w1":"7","ZRa6809445-17-w2":"4/5,3/5","ZRa6809445-17":"!⑴ 数量关系:相等~#BE'=DF';⑵② 面积比:4/3","ZRa6719428-20-w1":"3","ZRa6719428-20-w2":"4√3","ZRa6719428-20":"3","ZRa6719429-18-w1":"3","ZRa6719429-18-w2":"2√10","ZRa6719429-18":"2√37","ZRa5585307-17-w1":"5,40","ZRa5585307-17-w2":"否~√10","ZRa5585307-17":"!按图中可取等情形:3","ZRnatsn-w1":"24\u00265","ZRnatsn-w2":"13","ZRnatsn":"#C","ZRa6638804-14-w1":"15","ZRa6638804-14-w2":"√41","ZRa6638804-14":"100","ZRa6640338-15-w1":"*","ZRa6640338-15-w2":"3√2","ZRa6640338-15":"4√5-2√2","ZRa6640340-27-w1":"5","ZRa6640340-27-w2":"*","ZRa6640340-27":"!⑴ 同弧角:#ACD~#DCA;最短原则:两点之间线段最短~两点间线段最短~线段最短;⑵ 最小值:4+3√3;⑶ 总长:b+√3a","ZRwx25":"⑴ BC:√2;⑵ 面积:3/4-π/8","ZRwx10":"#C~2√5/9","ZRyn-11-w1":"8","ZRyn-11-w2":"27","ZRyn-11":"#C~4/9","ZRa5658042-8-w1":"4,2","ZRa5658042-8-w2":"3","ZRa5658042-8":"#C~1","ZRcs14":"12","ZRa6682120-16-w1":"7","ZRa6682120-16-w2":"20","ZRa6682120-16":"6","ZRnatwh-w1":"2/5,5/2","ZRnatwh-w2":"90","ZRnatwh":"90","ZRnatsd-w1":"55","ZRnatsd-w2":"7.5","ZRnatsd":"⑴ 仰角、正切:61,1.8;⑵ EB:8.3","ZRnatqq-w1":"4","ZRnatqq-w2":"正面:是;左面:否","ZRnatqq":"#C~6","ZRcd23-20-w1":"2,1,3","ZRcd23-20-w2":"6","ZRcd23-20":"6","ZRld25-4-w1":"6","ZRld25-4-w2":"7","ZRld25-4":"#A~7","ZRld23-3-w1":"3","ZRld23-3-w2":"7","ZRld23-3":"#B~5","ZRqd20-6-w1":"2","ZRqd20-6-w2":"5","ZRqd20-6":"#D~13","ZRmd23-6-w1":"2","ZRmd23-6-w2":"6","ZRmd23-6":"#B~7","ZLdistance1":"到 −2:abs(x+2);到 4:abs(x-4)","ZLdistance2":"最小值:6;位置:-2\u003c=x\u003c=4","ZLdistance3":"-4\u00266","ZLwhole1":"6","ZLwhole2":"14","ZLwhole3":"4,7","ZLchase1":"6","ZLchase2":"2","ZLchase3":"19/6","ZLroot1":"3,4","ZLroot2":"3,4-√13","ZLroot3":"3","ZLmix1":"60","ZLmix2":"7,5","ZLmix3":"否","ZLbudget1":"40+3x","ZLbudget2":"5","ZLbudget3":"44","ZLfactor1":"因式分解:(x-3)(x+3)","ZLfactor2":"因式分解:2x(x-3)(x+3)","ZLfactor3":"*","ZLban1":"2","ZLban2":"无解","ZLban3":"0\u00261","ZLconj1":"1","ZLconj2":"√7-√5","ZLconj3":"9","ZLvieta1":"5α-3","ZLvieta2":"22","ZLvieta3":"m:6;两根:2\u00263","ZLarea1":"9","ZLarea2":"面积会变吗:否;另一条直线:y=-3~-3","ZLarea3":"2,3\u0026-1,-3","ZLpiece1":"3,6","ZLpiece2":"去程:2t;回程:12-2t","ZLpiece3":"1\u002611/3","ZLvertical1":"1,1","ZLvertical2":"4","ZLvertical3":"8,2√2","ZLmoving1":"AB²、AP²、BP²:16,t^2+4,(t-4)^2+4","ZLmoving2":"2","ZLmoving3":"0\u00264\u00262-√3\u00262+√3","ZLproduct1":"k、面积:6,6","ZLproduct2":"4√6","ZLproduct3":"10","ZLturn1":"60","ZLturn2":"10","ZLturn3":"11,1620","ZLbend1":"28","ZLbend2":"60","ZLbend3":"50","ZLchain1":"30","ZLchain2":"22","ZLchain3":"75","ZLbow1":"80","ZLbow2":"58","ZLbow3":"44\u002666","ZLmedian1":"BC 上:#BD=DC~#BD=CD~#DB=DC~#DB=CD;AE 上:#AD=DE~#AD=ED~#DA=DE~#DA=ED","ZLmedian2":"1\u003cAD\u003c7","ZLmedian3":"90","ZLhands1":"#BD~#DB","ZLhands2":"5","ZLhands3":"√13","ZLaas1":"锐角:55~55,55;是否一定全等:否","ZLaas2":"8","ZLaas3":"√89","ZLweighted1":"3","ZLweighted2":"2+√3","ZLweighted3":"最优点:2,0;最小值:3√2","ZLhorse1":"像点:0,-3;距离关系:相等~#PA=PC","ZLhorse2":"8√2,3","ZLhorse3":"t:4","ZLnet1":"13","ZLnet2":"√41","ZLnet3":"拼接两棱:#a,b~#b,a~#ab~#a和b~#b和a~#a+b","ZLhalf1":"27","ZLhalf2":"*","ZLhalf3":"3","ZLfermat1":"2","ZLfermat2":"6√3","ZLfermat3":"12","ZLhidden1":"4","ZLhidden2":"3,11","ZLhidden3":"否","ZLdiameter1":"90","ZLdiameter2":"8,5","ZLdiameter3":"4.8","ZLbowratio1":"3","ZLbowratio2":"7.5","ZLbowratio3":"27","ZLspiral1":"6,8","ZLspiral2":"10","ZLspiral3":"BD:9;能否全等:否","ZLatype1":"2/5","ZLatype2":"6","ZLatype3":"8","ZLheight1":"13.5","ZLheight2":"10√3+1.5","ZLheight3":"5√3+1.5","ZLviews1":"2,3","ZLviews2":"9","ZLviews3":"最少个数、摆法数:7,1","Uc1":"气温:-2;比较:高~更高","Uc2":"3n+1","Uc3":"9,5","Uc4":"2.6","Uc5":"4,6","Uc6":"成人票数量:2\u00263\u00264;搭配数:3","Uc7":"6x+9","Uc8":"12","Uc9":"5√3","Uc10":"长、宽:3,2;两种形状吗:否","Uf1":"*","Uf2":"0\u003cx\u003c2.5","Uf3":"取最大时两边:2.5,2.5;取值种数:2","Uf4":"2\u00263","Ug1":"540,108","Ug2":"70","Ug3":"A、B、C:70,55,55","Ug4":"*","Ug5":"!反射 A 后，P 是河岸与哪条线段的交点:#A'B~#BA'","Ug6":"1","Ug7":"*","Ug8":"B:-1,3;AB:2√5","Ug9":"弦长:8;变化:变长~增大~增加~越来越长~越长","Ug10":"6","Ug11":"13.1","Ug12":"总块数:4;主视、左视:3,3","Bc1-0":"变化量、距离:5,5","Bc1-1":"-1","Bc1-2":"-5\u00261","Bc1-3":"-30","Bc1-4":"-2","Bc1-5":"6.02*10^8","Bc2-0":"2x+4","Bc2-1":"化简:4x+3;值:-5","Bc2-2":"2n+1","Bc2-3":"-10","Bc3-0":"5","Bc3-1":"10","Bc3-2":"14/3","Bc3-3":"2","Bc4-0":"4,5","Bc4-1":"算术平方根:4;方程的解:4\u0026-4;立方根:-3","Bc4-2":"3.1,3.2","Bc4-3":"整数部分:4;小数部分:√18-4","Bc5-0":"相加~加法~加~两式相加~#+","Bc5-1":"消元:相加~加法~加~两式相加~#+;x,y:4,3","Bc5-2":"否","Bc5-3":"1/4,7/4","Bc5-4":"32/19,24/19","Bc6-0":"3","Bc6-1":"x\u003c3","Bc6-2":"2","Bc6-3":"1\u00262","Bc7-0":"!两项乘积之和:4x","Bc7-1":"中间项系数:-12","Bc7-2":"因式分解:3(x-3)(x+3)","Bc8-0":"化简:x+3;限制:x!=3","Bc8-1":"否","Bc8-2":"6","Bc8-3":"x!=1","Bc9-0":"最简根式:2√5","Bc9-1":"第一式:5;第二式:无意义~没有意义~不存在","Bc9-2":"化简结果:3√2+√3","Bc9-3":"否","Bc10-0":"2\u00263","Bc10-1":"同时加:4;所有根:2+√5\u00262-√5","Bc10-2":"否","Bf1-0":"3,3","Bf1-1":"象限:无~不在任何象限~不属于任何象限~x轴负半轴~x轴~没有;对称点:3,0","Bf1-2":"加入前:是;加入后:否","Bf1-3":"@circle","Bf2-0":"2x+3","Bf2-1":"k,b:-1,5;解析式:5-x","Bf2-2":"x\u003e2","Bf2-3":"-3","Bf2-4":"3x","Bf2-5":"12","Bf3-0":"顶点:2,-1;最小值:-1","Bf3-1":"6","Bf3-2":"1,0","Bf3-3":"4","Bf4-0":"起、止 y 值:6,3~减半","Bf4-1":"是","Bf4-2":"第一次边长、周长:3,10;第二次边长、周长:1.5,11","Bg1-0":"3","Bg1-1":"5,6","Bg1-2":"7","Bg1-3":"60","Bg2-0":"108","Bg2-1":"115","Bg2-2":"是","Bg2-3":"60","Bg3-0":"58","Bg3-1":"能否取 4:否;整数解:5\u00266\u00267\u00268\u00269","Bg3-2":"否","Bg4-0":"#SSS~边边边","Bg4-1":"#SAS~边角边","Bg4-2":"是","Bg4-3":"*","Bg5-0":"2,-3","Bg5-1":"对称点:-3,-2;距离:4","Bg5-2":"否","Bg5-3":"25/4","Bg6-0":"5","Bg6-1":"是","Bg6-2":"5","Bg6-3":"√13/2","Bg7-0":"5","Bg7-1":"18","Bg7-2":"矩形~长方形","Bg7-3":"边长:20;能否裁出:否","Bg8-0":"-1,3","Bg8-1":"-3,-1","Bg8-2":"1,2","Bg9-0":"8","Bg9-1":"1","Bg9-2":"4π,12π","Bg9-3":"10","Bg10-0":"4/9","Bg10-1":"2/5,4/25","Bg10-2":"2.7","Bg11-0":"3/4","Bg11-1":"21.6","Bg11-2":"5","Bg12-0":"3","Bg12-1":"俯视图~俯视","Bg12-2":"6,8","Lticket-1":"两次费用:92,96;A:80+4x","Lticket-2":"成人、学生:4,6","Lticket-3":"B:92+x;甲便宜（非负整数 x）:x\u003c4~0\u003c=x\u003c4~0\u00261\u00262\u00263;同价人数:4;乙便宜:x\u003e4~4\u003cx\u003c=10~5\u00266\u00267\u00268\u00269\u002610","Lticket-4":"两队人数的所有组合:3,6\u00264,5","Lticket-5":"较大值最小（各队成人）:4,5;总和最小（各队成人）:3,6","Lrect-1":"y:40-2x;范围:0\u003cx\u003c20","Lrect-2":"S:x(40-2x);形状相同吗:否;两次面积:150,150","Lrect-3":"x:5\u002615;最大面积:200","Lrect-4":"能否达到:否;最大面积:192","Lrect-5":"552","Ltrain-1":"s:15t;过 B:是;C 信号:红灯~红","Ltrain-2":"到 B:10+u;到 C:10+5u/3;范围:0\u003cu\u003c=54","Ltrain-3":"12\u003cv\u003c=100/7","Ltrain-4":"第一段:30\u003c=u\u003c40;第二段:90\u003c=u\u003c=96","Ltrain-5":"是~6.25","Lcircle-1":"长度:3√2;相邻整数:4,5","Lcircle-2":"方程:x^2+y^2=18;种数:2","Lcircle-3":"交点:-1-2√2,1-2√2\u0026-1+2√2,1+2√2;弦长:8","Lcircle-4":"相交:-6\u003cb\u003c6~abs(b)\u003c6;相切的 b:-6\u00266;相离:abs(b)\u003e6~b\u003c-6\u0026b\u003e6","Lcircle-5":"最大面积:9;b 的值:3√2\u0026-3√2","Ltriangle-1":"EB:2;一般式:3-x;直角顶点:#A,B~#B,A","Ltriangle-2":"!用 x、y 写比例式:x/2=y/(3-x)~x/y=2/(3-x)","Ltriangle-3":"AF:x(3-x)/2;和:21/8","Ltriangle-4":"最大和:25/8;AE:5/2","Ltriangle-5":"有限制:3;无限制:25/8","Lmirror-1":"2,-1","Lmirror-2":"6√2","Lmirror-3":"P:1,0;Q:0,1","Lmirror-4":"h\u003e2","Lmirror-5":"h:5;最短路程:6√2","Lcurve-1":"x/2+2","Lcurve-2":"M:7,4;N:4,7;形状:等腰直角三角形~等腰直角","Lcurve-3":"P:4,4;k:28","Lcurve-4":"P:4,4;k:4\u002628","Lcurve-5":"两种时:0\u003cr\u003c4;一种时:r\u003e=4","Lparabola-1":"零点坐标:-2,0\u00262,0;最小值:-4","Lparabola-2":"-2,-4","Lparabola-3":"n:m^2/4;顶点:-m/2,-4~-m/2,n-4-m^2/4","Lparabola-4":"横坐标:-2\u00262;面积:2abs(m^2/4-4)","Lparabola-5":"2√2,2\u0026-2√2,2\u00262√6,6\u0026-2√6,6","Lbrace-1":"*","Lbrace-2":"A:-2,0;B:2,0;P:-2,4;D:1,0;BC:-2x+4","Lbrace-3":"4√5/5","Lbrace-4":"E:1/2,2/3;向 P 水平比竖直（含符号）:-3/4;向 C 水平比竖直:3/4","Lbrace-5":"24/7","Lblocks-1":"6,6,8","Lblocks-2":"8,12","Lblocks-3":"4","Lblocks-4":"15,6","Lblocks-5":"36","XA1":"同价:2;甲省:x\u003e2","XA2":"成人、学生:4,6","XA3":"用时:12/v;原速度:3","XA4":"!m 为 6 时交点:2,0\u00263,0;m 为 6.25 时交点数:1;m 为 7 时交点数:0","XB1":"30,100,80","XB2":"*","XB3":"2√5","XB4":"8,12","XC1":"-1,3","XC2":"5,5","XC3":"对称轴:x=2~2;会移动吗:否","XC4":"6","XD1":"边长:2\u00263;最大值:25/4","XD2":"b 为 2 时交点:-1-2√2,1-2√2\u0026-1+2√2,1+2√2;b 为 6:相切~1;b 为 8:相离~0","XD3":"P:2,0;路程:6√2","XD4":"沿 OA、OB 边长:4,3;最大面积:12","TA1":"x\u003e3","TA2":"否","TA3":"否","TA4":"两交点:1,0\u00264,0;对称轴:x=2.5~2.5","TB1":"10","TB2":"5","TB3":"扩大倍数:2;新斜边:4√5","TB4":"9,12","TC1":"1,3","TC2":"x/2+2.5","TC3":"3,2","TC4":"12","TD1":"交点数:2;边长:1\u00264;形状数:1","TD2":"3,-3","TD3":"转弯点:4,0;长度:3√5","TD4":"否~11.25","Wc1-1":"10","Wc1-2":"342","Wc2-1":"100+.3n","Wc2-2":"500","Wc3-1":"3(x+20)","Wc3-2":"50","Wc4-1":"√13","Wc4-2":"√5/2","Wc5-1":"5","Wc5-2":"4","Wc6-1":"81","Wc6-2":"10","Wc7-1":"15","Wc7-2":"40","Wc8-1":"80/x","Wc8-2":"10","Wc9-1":"2","Wc9-2":"1/3","Wc10-1":"2","Wc10-2":"t\u003c=0","Wf1-1":"6","Wf1-2":"1","Wf2-1":"4","Wf2-2":"15","Wf3-1":"0","Wf3-2":"-4\u003c=n\u003c=5","Wf4-1":"x=3~3","Wf4-2":"3,5","Wg1-1":"7","Wg1-2":"5","Wg2-1":"45","Wg2-2":"60","Wg3-1":"像点:#B","Wg3-2":"x√2,45","Wg4-1":"边长:相等~#AB=DC;角度:90","Wg4-2":"*","Wg5-1":"3","Wg5-2":"√3","Wg6-1":"垂直平分~垂直平分线~中垂线","Wg6-2":"5/2","Wg7-1":"!垂足变到哪条边:#AD~#DA","Wg7-2":"是","Wg8-1":"30","Wg8-2":"√3","Wg9-1":"10","Wg9-2":"!弦心距（用 r 表示）:8-r","Wg10-1":"6","Wg10-2":"x(4-x)/2","Wg11-1":"垂直~#OP⊥AC~垂直平分","Wg11-2":"12/5","Wg12-1":"6","Wg12-2":"3,1/2","Wc1-1-1":"-7","Wc1-1-2":"-6,2","Wc1-2-1":"4","Wc1-2-2":"12","Wc1-3-1":"120","Wc1-3-2":"450","Wc1-4-1":"6.4*10^4","Wc1-4-2":"数值对吗:是;科学记数法:8.07*10^6","Wc2-1-1":"x-2","Wc2-1-2":"2x+3","Wc2-2-1":"4","Wc2-2-2":"13","Wc2-3-1":"5","Wc2-3-2":"3","Wc3-1-1":"120","Wc3-1-2":"30","Wc3-2-1":"4x+9","Wc3-2-2":"6","Wc3-3-1":"360","Wc3-3-2":"6","Wc4-1-1":"2,3","Wc4-1-2":"5,6","Wc4-2-1":"2","Wc4-2-2":"2√2,45","Wc4-3-1":"顶点式:(x+2)^2-4","Wc4-3-2":"1,2","Wc4-4-1":"3","Wc4-4-2":"否","Wc5-1-1":"80","Wc5-1-2":"亩数（甲 x、乙 y）:x+y=10;钱数:120x+80y=920","Wc5-2-1":"4b","Wc5-2-2":"8,7","Wc5-3-1":"消去的字母:#a","Wc5-3-2":"甲、乙:5,5","Wc6-1-1":"*","Wc6-1-2":"-1\u003c=x\u003c3","Wc6-2-1":"x\u003e-3","Wc6-2-2":"-3\u0026-2\u0026-1","Wc6-3-1":"7,3","Wc6-3-2":"30","Wc7-1-1":"x^5","Wc7-1-2":"-6a^3b","Wc7-2-1":"展开式:x^2-4","Wc7-2-2":"因式分解:(2a+5)(2a-5)","Wc7-3-1":"化简:1/(x+1);排除的值:-1\u00261","Wc7-3-2":"1/(a+1)","Wc7-4-1":"x^8","Wc7-4-2":"-27m^6n^3","Wc8-1-1":"2\u0026-2","Wc8-1-2":"5","Wc8-2-1":"6","Wc8-2-2":"30","Wc8-3-1":"250/x","Wc8-3-2":"3","Wc9-1-1":"是","Wc9-1-2":"x\u003e-2","Wc9-2-1":"ab\u0026-ab","Wc9-2-2":"否~3","Wc9-3-1":"1,3√3","Wc9-3-2":"!分母乘以的共轭式:√3+1","Wc10-1-1":"-4","Wc10-1-2":"两个相等的实根~两相等实根~重根~相等~两个相等实根~两个相等~两个相同实根~两个相等的实数根","Wc10-2-1":"2","Wc10-2-2":"3,6","Wc10-3-1":"5r+4","Wc10-3-2":"7","Wf1-1-1":"1,3","Wf1-1-2":"-1\u003ca\u003c2","Wf1-2-1":"7,2","Wf1-2-2":"5","Wf1-3-1":"D:-2,-3;OD:√13","Wf1-3-2":"4\u00269/4","Wf2-1-1":"x/2+1","Wf2-1-2":"是","Wf2-2-1":"15","Wf2-2-2":"5","Wf2-3-1":"1","Wf2-3-2":"9-.2x","Wf2-4-1":"2,-2","Wf2-4-2":"向上为正，移动量:3~上移3~向上平移3","Wf3-1-1":"顶点式:-(x-2)^2+5","Wf3-1-2":"!最小值:5","Wf3-2-1":"4,6","Wf3-2-2":"6","Wf3-3-1":"2,0","Wf3-3-2":"6x-12","Wf3-4-1":"交点式:2(x-1)(x-7);对称轴:x=4~4","Wf3-4-2":"解析式:9-(x-1)^2;弦长:4","Wf4-1-1":"变为原来的几倍:1/2~一半","Wf4-1-2":"12000","Wf4-2-1":"-4","Wf4-2-2":"填纵坐标:6","Wf4-3-1":"10","Wf4-3-2":"9","Wg1-1-1":"60","Wg1-1-2":"12","Wg1-2-1":"2","Wg1-2-2":"5","Wg1-3-1":"60","Wg1-3-2":"3,6","Wg2-1-1":"180","Wg2-1-2":"72","Wg2-2-1":"55","Wg2-2-2":"140","Wg2-3-1":"50","Wg2-3-2":"5","Wg3-1-1":"55","Wg3-1-2":"40","Wg3-2-1":"16-2x","Wg3-2-2":"5\u00266\u00267","Wg3-3-1":"垂直~#DG⊥EF~垂直平分","Wg3-3-2":"25","Wg4-1-1":"#BE=CE~#BE=EC~#EB=EC~#EB=CE","Wg4-1-2":"否","Wg4-2-1":"5,5","Wg4-2-2":"*","Wg4-3-1":"6,6","Wg4-3-2":"4","Wg5-1-1":"2","Wg5-1-2":"9","Wg5-2-1":"3,2","Wg5-2-2":"10","Wg5-3-1":"2,1","Wg5-3-2":"1","Wg6-1-1":"斜边","Wg6-1-2":"4","Wg6-2-1":"#EB=EC~#BE=CE~#BE=EC~#EB=CE","Wg6-2-2":"√3","Wg6-3-1":"15,20","Wg6-3-2":"4.8,3.6","Wg6-4-1":"3","Wg6-4-2":"29","Wg6-5-1":"a^2+b^2","Wg6-5-2":"!c:13","Wg7-1-1":"5","Wg7-1-2":"8","Wg7-2-1":"!相等的边:#AB=BC~#BA=BC~#AB=CB~#BA=CB","Wg7-2-2":"#XY*UW=XZ*UV~#UW*XY=XZ*UV~#XY*UW=UV*XZ~#UW*XY=UV*XZ","Wg7-3-1":"4","Wg7-3-2":"√7","Wg8-1-1":"60,60,60~60","Wg8-1-2":"95","Wg8-2-1":"4","Wg8-2-2":"9.6","Wg8-3-1":"70","Wg8-3-2":"4","Wg8-4-1":"0,4","Wg8-4-2":"2,-3","Wg9-1-1":"40","Wg9-1-2":"70,290","Wg9-2-1":"1/6","Wg9-2-2":"2π","Wg9-3-1":"垂直~#OC⊥BE~垂直平分","Wg9-3-2":"50,50","Wg10-1-1":"2/3","Wg10-1-2":"16","Wg10-2-1":"1/2","Wg10-2-2":"12","Wg10-3-1":"3","Wg10-3-2":"3/2","Wg10-4-1":"-6,3","Wg10-4-2":"B′:3,6;相对于 O:两侧~异侧~相反方向;距离比:3","Wg11-1-1":"#AC~#CA","Wg11-1-2":"5/12","Wg11-2-1":"11.6","Wg11-2-2":"40/3","Wg11-3-1":"8","Wg11-3-2":"10","Wg12-1-1":"圆~圆形","Wg12-1-2":"视图:主视图~主视;轮廓:矩形~长方形","Wg12-2-1":"8","Wg12-2-2":"36π,6π","Wg12-3-1":"6","Wg12-3-2":"乙","Wg12-4-1":"3","Wg12-4-2":"第二次~2~第2次","Wg12-5-1":"10","Wg12-5-2":"长、宽、高:2,2,1;表面积:16","Dc1-1":"10,-6","Dc1-2":".8","Dc1-3":"v:325+.5t;值:321","Dc1-4":"327","Dc2-1":"60+.4x","Dc2-2":"50-.2x","Dc2-3":"张数:250;差的变化量:-.2","Dc2-4":"同价张数:600;少于此数:丁;多于此数:丙","Dc3-1":"3(x+20),4x","Dc3-2":"甲、乙日产量:65,45","Dc3-3":"1/2","Dc3-4":"10","Dc4-1":"边长:√11;相邻整数:3,4","Dc4-2":"d:√17/2;略大的参照整数（d 比它大）:2","Dc4-3":"√17/2","Dc4-4":"√13","Dc5-1":"8,17","Dc5-2":"2,5","Dc5-3":"7","Dc5-4":"27","Dc6-1":"80,81","Dc6-2":".2","Dc6-3":"90-3x\u003c=77~x\u003e=13/3","Dc6-4":"5","Dc7-1":"61","Dc7-2":"2b+1","Dc7-3":"84","Dc7-4":"(a^2-1)/2,(a^2+1)/2","Dc8-1":"数量:72/x;x 的限制:x\u003e0","Dc8-2":"60/x","Dc8-3":"10","Dc8-4":"甲、乙:16,12","Dc9-1":"6","Dc9-2":"3,90","Dc9-3":"2√3","Dc9-4":"√3/2","Dc10-1":"0,3\u00262,3","Dc10-2":"两个交点:h\u003e2;有交点:h\u003e=2","Dc10-3":"2","Dc10-4":"高度:(t-2)^2;过原点:否","Df1-1":"距离:2,4;同侧吗:否","Df1-2":"-8,4","Df1-3":"0,2","Df1-4":"6","Df2-1":"3,5","Df2-2":"4t","Df2-3":"转弯后:6t-6;是否连续:是","Df2-4":"18","Df3-1":"顶点:3,5;纵截距:-4","Df3-2":"-m^2+4m+5","Df3-3":"0\u003c=n\u003c=9","Df3-4":"减小~变小~递减~减少","Df4-1":"x 轴:-2,0;y 轴:0,6","Df4-2":"10","Df4-3":"2t","Df4-4":"24","Dg1-1":"4,720","Dg1-2":"8","Dg1-3":"5","Dg1-4":"8,7","Dg2-1":"38","Dg2-2":"38","Dg2-3":"63","Dg2-4":"60","Dg3-1":"10,10√3","Dg3-2":"方向:正北~北~正北方;长度:相等~#BH=AC","Dg3-3":"24","Dg3-4":"8","Dg4-1":"两边关系:平行且相等~相等且平行~平行~相等;两角:90,90","Dg4-2":"判定:#SAS~边角边;角:相等","Dg4-3":"56,56~56","Dg4-4":"#CG=BG~#GC=GB~#CG=GB~#GC=BG","Dg5-1":"长度:3;关系:垂直平分~中垂线~垂直平分线","Dg5-2":"最小值:4;取等时 X 在:垂足~#H~#X=H","Dg5-3":"(4-x)√3/2","Dg5-4":"!下界:4√3/(2+√3)","Dg6-1":"F:#AF=FB~#FA=FB~#AF=BF~#FA=BF;G:#GA=GB~#AG=BG~#GA=BG~#AG=GB","Dg6-2":"14","Dg6-3":"12,12-x","Dg6-4":"169/24","Dg7-1":"B 的像:#D;C 的像:#A;BC 的像:#DA~#AD","Dg7-2":"1,1~1","Dg7-3":"!到两边距离的关系:相等~等长~相同","Dg7-4":"!形状:菱形","Dg8-1":"√3","Dg8-2":"方向:顺时针;角度:30","Dg8-3":"2","Dg8-4":"3√3-3,1-1/√3","Dg9-1":"12","Dg9-2":"10","Dg9-3":"6,16-R","Dg9-4":"10","Dg10-1":"相等的角:#AEF=BCE~#FEA=ECB~#AEF=ECB~#FEA=BCE;两角度数:62,62~62","Dg10-2":"1.5","Dg10-3":"x(6-x)/4,(10x-x^2)/4","Dg10-4":"最大值:25/4;是否超过:否","Dg11-1":"*","Dg11-2":"C:3,4;BC:2√5","Dg11-3":"交点 E:2,3/2;左上位移、右上位移（各写一对坐标）:@rays","Dg11-4":"120/119","Dg12-1":"240","Dg12-2":"16,128","Dg12-3":"4","Dg12-4":"是否为坡角:是;正切:1/2","Ec1":"#B~339","Ec2":"同价张数:9000;小于此数:乙;大于此数:甲","Ec3":"⑴ 甲、乙:100,50;⑵ 乙增加量:20","Ec4":"√13/2","Ec5":"⑴ 甲、乙:40,80;⑵ 张数:134","Ec6":"⑴ 下降率:.2;⑵ 数量:40","Ec7":"11,60,61","Ec8":"甲、乙:20,16","Ec9":"√5/5","Ec10":"!⑴ 范围:a\u003e1/2;⑵ a:1","Ef1":"⑴ 一次函数:-2x+4;反比例函数:-6/x;⑵ 面积:8","Ef2":"⑴ 转弯前 S:5t;转弯后 S:8t-12;分界时间:4;结束时间:6.5;⑵ 面积:28","Ef3":"⑴ 纵坐标:-2;⑵① 范围:-1\u003c=n\u003c=3;⑵② 全部选项:#ab~#ba~#a,b~#b,a","Ef4":"⑴ A:-2,0;B:0,4;⑵ k:16","Eg1":"#A~12","Eg2":"#C~80","Eg3":"10(√3-1)~7.3","Eg4":"*","Eg5":"4√3-6","Eg6":"25/4","Eg7":"!⑵ 是否一定为菱形:是","Eg8":"√3-1","Eg9":"10","Eg10":"#C~25/8","Eg11":"!⑵① BC:4√5/5;② 正切:24/7","Eg12":"4/9","Mc1-1":"#A~-5","Mc1-2":"8","Mc1-3":"⑴ 运动员:200x-200;⑵ 距离:300","Mc1-4":"#C~6.02*10^8","Mc2-1":"#D~2a-3","Mc2-2":"-1","Mc2-3":"⑵ A、B 份数:2,4","Mc3-1":"26","Mc3-2":"#A~5x+45=7x+3","Mc3-3":"#A~240x=150(x+12)","Mc4-1":"#C~4,5","Mc4-2":"⑴ AE:√5","Mc4-3":"2","Mc4-4":"#D~4","Mc5-1":"#A","Mc5-2":"12,8","Mc5-3":"⑴ 甲、乙:100,80;⑵ 最低费用:1080","Mc6-1":"!⑴ 解集:x\u003e=-3;⑵ 解集:x\u003c=2;⑷ 解集:-3\u003c=x\u003c=2","Mc6-2":"解集:-3\u003cx\u003c=1;负整数:-2\u0026-1","Mc6-3":"⑴ A、B 售价:12,10;⑵ 加工量:2000","Mc7-1":"3x^4y","Mc7-2":"因式分解:(x-3)(x+3)","Mc7-3":"化简:1/(x+y);值:-1","Mc7-4":"4a^6b^2","Mc8-1":"3","Mc8-2":"48","Mc8-3":"⑴ A 单价:25;⑵ 数量:11","Mc9-1":"#D~x\u003e=-1","Mc9-2":"7","Mc9-3":"2-√3","Mc10-1":"#A~两不等实根~两个不相等的实数根","Mc10-2":"-3","Mc10-3":"10","Mf1-1":"#A~第一象限","Mf1-2":"⑴ B:12,0;C:3,-3√3","Mf1-3":"⑴ 直线:-x+5;双曲线:4/x;⑵ 所有 P:-5,0\u0026-17/5,0","Mf2-1":"⑴ a、b:1/2,2","Mf2-2":"⑴ 两空:51,55;解析式:.8x+50.2;⑵ 两问:87,150","Mf2-3":"⑴ 三空:1.2,2,1;⑵ 50 至 55:12-.2x;55 至 75:1;75 至 80:16-.2x;⑶ 时刻:52.5\u002665\u002677.5","Mf2-4":"#B~3x","Mf3-1":"⑴ P:-1,4","Mf3-2":"8","Mf3-3":"⑴ 直线:4x;⑵ 比值:1;Q 是否在抛物线上:是","Mf3-4":"⑴ 解析式:-x^2+4x+5","Mf4-1":"16000","Mf4-2":"#C~#x1\u003cx3\u003cx2","Mf4-3":"⑴ a、k:-1/2,6","Mg1-1":"9","Mg1-2":"#B~7","Mg1-3":"2","Mg2-1":"#B~70","Mg2-2":"#C~110","Mg2-3":"#A~4","Mg3-1":"50\u002620","Mg3-2":"@waist","Mg3-3":"#B~30","Mg4-1":"*","Mg4-2":"*","Mg4-3":"!⑵ DE:8","Mg5-1":"#C~7","Mg5-2":"#D~7","Mg5-3":"#A~5/8","Mg6-1":"2.4","Mg6-2":"#C~2√3","Mg6-3":"√85","Mg6-4":"#C~49","Mg6-5":"#B~#S1+S2=S3","Mg7-1":"7","Mg7-2":"*","Mg7-3":"√21/2","Mg8-1":"⑴ 角度:100","Mg8-2":"#D~24/5","Mg8-3":"#C~8√2","Mg8-4":"#B~-1,3","Mg9-1":"#D~52","Mg9-2":"π","Mg9-3":"!⑵ AC:2√3","Mg10-1":"#B~18","Mg10-2":"12","Mg10-3":"√2/2","Mg10-4":"*","Mg11-1":"3/4","Mg11-2":"40","Mg11-3":"29","Mg12-1":"圆柱~圆柱体~圆锥~圆锥体~球~球体~圆台~圆台体~半球~半球体","Mg12-2":"#A~450π","Mg12-3":"!⑵ 高度:19.8","Mg12-4":"#B~2","Mg12-5":"14","Rc1":"!实际温差:25","Rc2":"两项变化量:40,-.15","Rc3":"!甲用时是乙的几倍:1/2","Rc4":"!横差、纵差:1.5,1","Rc5":"!乙替代一个甲多用几张正方形纸:1","Rc6":"!甲的数量下限:40","Rc7":"!平方差化简:2n+1","Rc8":"!乙书签单价:16","Rc9":"!两分母分别乘:√5,√3+1","Rc10":"!判别式为零时交点数:1","Rf1":"!面积:8","Rf2":"否","Rf3":"!最大值对应的 m:1","Rf4":"!横坐标加倍时纵坐标变为原来的几倍:1/2","Rg1":"!剪后边数:12","Rg2":"!夹角:80","Rg3":"!旋转角:180","Rg4":"!要证相等的两个底角:#GBC=GCB~#CBG=BCG~#GBC=BCG~#CBG=GCB","Rg5":"!最短距离的线段类型:垂线段~垂线","Rg6":"!AG:25/4","Rg7":"!形状:菱形","Rg8":"!旋转保长，DP 等于哪条原边:#DB~#BD","Rg9":"!半弦长:6","Rg10":"!AF:x(3-x)/2","Rg11":"否","Rg12":"!保持不变的厚度:9","Jc2-3":"⑴ A、B 份数:3,2","Jc4-2":"⑵ MN:√15/3","Jf1-2":"⑵① t:3\u003ct\u003c6;DF:4(t-3)/√3;② 面积:4√3\u003c=S\u003c=72√3/5","Jf2-1":"⑵ P:4,4;k:4","Jf3-1":"⑵① c:6;② c:√15","Jf4-3":"⑵ 面积:16","Jg7-2":"*","Jg8-1":"!⑵ FH 与 CF 的比:√2;⑶ 面积:√3(10+8/√7)","Jg12-3":"!误差较大者:小红~小红的~小红误差大","If3-4.2":"⑵ D:3,8","If3-4.3":"⑶ 所有 P:2,-9\u00262,23/3","Ig10-4.1":"!⑴ 中点 D:-2,-1"}</script><script>
+"use strict";
+// 题库仅使用下列有限语法。所有表达式均从字符读取，不作为脚本运行。
+var AnswerMath;
+(function (AnswerMath) {
+    function fields(row) {
+        return row.replace(/^!/, '').split(';').map(raw => {
+            const i = raw.indexOf(':');
+            return { label: i < 0 ? '' : raw.slice(0, i), key: raw.slice(i + 1) };
+        });
+    }
+    AnswerMath.fields = fields;
+    function clean(s) {
+        return s.replace(/[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, v => '^' + v.normalize('NFKC'))
+            .normalize('NFKC').trim().replace(/\s+/g, '').replace(/[−–—﹣]/g, '-')
+            .replace(/×|✕|·|⋅|∙/g, '*').replace(/[÷∶:／]/g, '/').replace(/\*\*/g, '^')
+            .replace(/≤|⩽/g, '<=').replace(/≥|⩾/g, '>=').replace(/≠/g, '!=')
+            .replace(/∣/g, '|').replace(/[′’]/g, "'").replace(/∠|△/g, '')
+            .replace(/根号下?|sqrt/gi, '√').replace(/pi/gi, 'π').replace(/[、，]/g, ',')
+            .replace(/([0-9])[eE]([+-]?\d+)$/, '$1*10^$2')
+            .replace(/[。.]$/, '').replace(/度$/, '°').replace(/[【\[]/g, '(').replace(/[】\]]/g, ')');
+    }
+    const yes = ['是', '对', '能', '能判', '能判定', '会', '可以', '正确', '成立', '有', '有意义', '相等', '是的', '能推出', '连续', '能办到', '一定', '相似', '全等', '能确定', '能表示', '属于', '有可能', '是函数'];
+    const no = ['否', '不', '不对', '不是', '不能', '不是的', '不行', '不会', '不可以', '错误', '不成立', '不相等', '不一定', '不属于', '不一样', '不可能', '不能判定', '不唯一', '不同', '不改变', '不变', '不超过', '没有', '无', '不连续', '不能确定', '不是函数', '不能推出', '不满足', '不能办到', '没有超过'];
+    function literal(a, b) {
+        if (b === '是')
+            return yes.includes(a);
+        if (b === '否')
+            return no.includes(a);
+        const left = a.toLowerCase(), right = clean(b.replace(/^#/, '')).toLowerCase();
+        return left === right || (right.split('=').length === 2 && left === right.split('=').reverse().join('='));
+    }
+    const guard = (x) => { if (!x)
+        throw new RangeError('超出支持的数学格式'); };
+    const term = (v, name = '') => new Map(v === 0 ? [] : [[name, v]]);
+    const atom = (v, name = '') => ({ n: term(v, name), d: term(1) });
+    function add(p, k, v) {
+        const c = (p.get(k) ?? 0) + v;
+        guard(k.length <= 24 && p.size <= 64 && Number.isFinite(c) && Math.abs(c) <= 1e14);
+        if (!c)
+            p.delete(k);
+        else
+            p.set(k, c);
+    }
+    function times(a, b) {
+        const p = new Map();
+        for (const [i, x] of a)
+            for (const [j, y] of b)
+                add(p, [...i, ...j].sort().join(''), x * y);
+        return p;
+    }
+    function operate(x, op, y) {
+        if (op === '/') {
+            guard(y.n.size > 0);
+            return operate(x, '*', { n: y.d, d: y.n });
+        }
+        const d = times(x.d, y.d);
+        guard(d.size > 0);
+        if (op === '*')
+            return { n: times(x.n, y.n), d };
+        const n = times(x.n, y.d);
+        for (const [k, v] of times(x.d, y.n))
+            add(n, k, op === '+' ? v : -v);
+        return { n, d };
+    }
+    function constant(a) {
+        guard(a.d.size === 1 && a.d.has('') && (a.n.size === 0 || (a.n.size === 1 && a.n.has(''))));
+        const value = (a.n.get('') ?? 0) / a.d.get('');
+        guard(Number.isFinite(value) && Math.abs(value) <= 1e13);
+        return value;
+    }
+    const similar = (x, y) => Math.abs(x - y) <= 1e-11 * Math.max(1, Math.abs(x), Math.abs(y));
+    function same(a, b) {
+        const x = times(a.n, b.d), y = times(b.n, a.d);
+        // 有额外变量分母时，不能把有除零风险的表达式当作常数答案。
+        if ([...a.d.keys()].some(Boolean) && ![...b.d.keys()].some(Boolean))
+            return false;
+        if (![...a.d.keys(), ...b.d.keys()].some(Boolean)) {
+            const da = a.d.get(''), db = b.d.get('');
+            return [...a.n.keys(), ...b.n.keys()].every(k => similar((a.n.get(k) ?? 0) / da, (b.n.get(k) ?? 0) / db));
+        }
+        return [...x.keys(), ...y.keys()].every(k => similar(x.get(k) ?? 0, y.get(k) ?? 0));
+    }
+    // 每个输入单独建立绝对值子式的标识，同号或互为相反数时共享同一项。
+    const absoluteSymbols = [];
+    function parse(source) {
+        const s = source.replace(/\|([^|]+)\|/g, 'abs($1)').replace(/abs\(/g, '§(');
+        guard(!!s && s.length <= 112);
+        let i = 0, depth = 0;
+        const peek = () => s.charAt(i);
+        function primary() {
+            guard(++depth <= 18);
+            const ch = peek();
+            let x;
+            if (ch === '(') {
+                i++;
+                x = sum();
+                guard(peek() === ')');
+                i++;
+            }
+            else if (ch === '√' || ch === '§') {
+                i++;
+                const arg = primary();
+                if (ch === '√' && arg.n.has('n') && arg.n.size === 1 && arg.d.has('') && arg.d.size === 1) {
+                    const coefficient = arg.n.get('n') / arg.d.get('');
+                    guard(coefficient >= 0);
+                    x = atom(Math.sqrt(coefficient), 'ν');
+                }
+                else if (ch === '§' && [...arg.n.keys()].some(Boolean)) {
+                    guard(arg.d.size === 1 && arg.d.has(''));
+                    const terms = [...arg.n].sort(([a], [b]) => a.localeCompare(b));
+                    const lead = terms[terms.length - 1][1];
+                    const signature = terms.map(([k, v]) => k + ':' + v / lead).join(';');
+                    let symbol = absoluteSymbols.indexOf(signature);
+                    if (symbol < 0)
+                        symbol = absoluteSymbols.push(signature) - 1;
+                    x = atom(Math.abs(lead / arg.d.get('')), String.fromCharCode(0x2460 + symbol));
+                }
+                else {
+                    const v = constant(arg);
+                    guard(ch === '§' || v >= 0);
+                    x = atom(ch === '√' ? Math.sqrt(v) : Math.abs(v));
+                }
+            }
+            else if (ch === 'π') {
+                i++;
+                x = atom(Math.PI);
+            }
+            else if (/[A-Za-zαβ]/.test(ch)) {
+                i++;
+                x = atom(1, ch);
+            }
+            else {
+                const m = s.slice(i).match(/^(?:\d+\.?\d*|\.\d+)/);
+                guard(!!m && m[0].length <= 15);
+                i += m[0].length;
+                x = atom(Number(m[0]));
+            }
+            --depth;
+            return x;
+        }
+        function signed() {
+            const negative = peek() === '-';
+            if (negative || peek() === '+')
+                i++;
+            let x = primary();
+            if (peek() === '^') {
+                i++;
+                const m = s.slice(i).match(/^(?:\(([+-]?\d+)\)|([+-]?\d+))/);
+                guard(!!m);
+                const n = Number(m[1] ?? m[2]);
+                guard(Math.abs(n) <= 12 && (x.n.size > 0 || n > 0));
+                i += m[0].length;
+                const base = x;
+                x = atom(1);
+                for (let k = 0; k < Math.abs(n); k++)
+                    x = operate(x, n < 0 ? '/' : '*', base);
+            }
+            if (peek() === '%') {
+                i++;
+                x = operate(x, '/', atom(100));
+            }
+            return negative ? operate(atom(-1), '*', x) : x;
+        }
+        function product() {
+            let x = signed();
+            while (peek() === '*' || peek() === '/' || /[A-Za-zαβπ√§(]/.test(peek())) {
+                const op = peek() === '*' || peek() === '/' ? s[i++] : '*';
+                x = operate(x, op, signed());
+            }
+            return x;
+        }
+        function sum() {
+            let x = product();
+            while (peek() === '+' || peek() === '-') {
+                const op = s[i++];
+                x = operate(x, op, product());
+            }
+            return x;
+        }
+        const answer = sum();
+        guard(i === s.length);
+        return answer;
+    }
+    function strip(s) {
+        return s.replace(/(?:°C?|℃|摄氏度|千米|厘米|分米|米|千克|秒|小时|分钟|天|元|张|件|个|块|格|条|种|次|倍|本|人|层|份|平方厘米|平方米|元\/件|钱|里|斗|亩|两|箱|钱币|m\/min|m\/s|L|cm\^?[23]?|km|kg|Pa|min|m\^[23])$/, '')
+            .replace(/(?<=\d)(?:m|s)$/, '');
+    }
+    function component(a, b) {
+        if (a === b && /^[a-zA-Z0-9]+$/.test(a))
+            return true;
+        const separator = /(<=|>=|!=|<|>|=)/;
+        if (!separator.test(b)) {
+            a = a.replace(/^(?:[a-zA-Zαβ]\d?|[A-Z]{2,3}|[xy]\([xt]\))=/, '');
+            if (separator.test(a))
+                return false;
+            if (!/[a-zA-Zαβ]/.test(b))
+                guard(!/[a-zA-Zαβ]/.test(a.replace(/abs/g, '')));
+            else if (/[a-zA-Zαβ]/.test(a))
+                guard([...a.replace(/abs/g, '')].every(c => !/[a-zA-Zαβ]/.test(c) || b.includes(c)));
+            return same(parse(a), parse(b));
+        }
+        const relation = (s) => {
+            const parts = s.split(separator);
+            guard(parts.length === 3 || parts.length === 5);
+            const out = [];
+            for (let i = 1; i < parts.length; i += 2) {
+                const reverse = parts[i].startsWith('>');
+                const x = parse(parts[i - 1]), y = parse(parts[i + 1]);
+                out.push([parts[i].replace('>', '<'), reverse ? y : x, reverse ? x : y]);
+            }
+            return out;
+        };
+        if (!separator.test(a))
+            return false;
+        const A = relation(a), B = relation(b);
+        return A.length === B.length && B.every(([op, x, y]) => A.some(([sign, u, v]) => op === sign && (same(u, x) && same(v, y) || (op === '=' || op === '!=') && same(u, y) && same(v, x))));
+    }
+    function tuple(s) {
+        if (/^(?:[A-Z]'?)?\(.+,.+\)$/.test(s))
+            s = s.slice(s.indexOf('(') + 1, -1);
+        return s.split(',').map(strip);
+    }
+    function collection(s, nested) {
+        s = s.replace(/^\{(.+)\}$/, '$1').replace(/或|以及|和|与|;/g, '&');
+        if (s.includes('±')) {
+            guard(!s.includes('&') && s.split('±').length === 2);
+            return [s.replace('±', '+'), s.replace('±', '-')];
+        }
+        return nested ? s.replace(/\),(?=(?:[A-Z]'?)?\()/g, ')&').split('&') : s.split(/[,&]/);
+    }
+    function match(a, b) {
+        if (literal(a, b) && (b.startsWith('#') || /[\u4e00-\u9fff]/.test(b) || ['<', '>'].includes(b)))
+            return true;
+        if (b.startsWith('#') || /[\u4e00-\u9fff]/.test(b) || ['<', '>'].includes(b))
+            return false;
+        if (b === '@rays') {
+            const points = collection(a, true).map(tuple);
+            if (points.length !== 2 || points.some(p => p.length !== 2))
+                return false;
+            const [[x, y], [u, v]] = points.map(p => p.map(s => constant(parse(s))));
+            return x < 0 && u > 0 && similar(x, -u) && similar(y, v) && similar(4 * y, 3 * u);
+        }
+        if (b === '@circle') {
+            const parts = tuple(a);
+            if (parts.length !== 2)
+                return false;
+            const [x, y] = parts.map(v => constant(parse(v)));
+            return similar(x * x + y * y, 1);
+        }
+        if (b === '@waist') {
+            const v = constant(parse(strip(a)));
+            return v > 3 && v < 6;
+        }
+        if (b.includes('&')) {
+            const options = collection(a, b.includes(','));
+            const expected = b.split('&');
+            if (options.length !== expected.length)
+                return false;
+            return expected.every(v => {
+                const index = options.findIndex(u => { try {
+                    return match(u, v);
+                }
+                catch {
+                    return false;
+                } });
+                if (index < 0)
+                    return false;
+                options.splice(index, 1);
+                return true;
+            });
+        }
+        const aa = tuple(a), bb = b.split(',');
+        return aa.length === bb.length && aa.every((v, i) => component(v, bb[i]));
+    }
+    function badShape(a, b, label) {
+        const expression = a.replace(/^[a-zA-Z]=/, '');
+        if (label.endsWith('展开式'))
+            return /\([^)]*[a-z]/.test(expression);
+        if (label === '分母有理化')
+            return /\/(?:\([^)]*√|√)/.test(expression);
+        if (label === '最简根式')
+            return [...expression.matchAll(/√\(?(\d+)/g)].some(m => {
+                const n = Number(m[1]);
+                for (let i = 2; i <= 100 && i * i <= n; i++)
+                    if (n % (i * i) === 0)
+                        return true;
+                return false;
+            });
+        if (label === '因式分解')
+            return (expression.match(/\([^()]*[+-][^()]*\)/g) ?? []).length !== 2 || expression.includes('^2');
+        if (label === '顶点式')
+            return !/\)\^2/.test(expression);
+        if (label === '交点式')
+            return (expression.match(/\(/g) ?? []).length < 2;
+        if (/^[0-9.]+\*10\^-?\d+$/.test(b))
+            return !/^[1-9](?:\.\d+)?\*10\^(?:\(?-?\d+\)?)$/.test(strip(expression));
+        return false;
+    }
+    function check(value, field) {
+        if (!value.trim())
+            return 'empty';
+        if (value.length > 112)
+            return 'format';
+        absoluteSymbols.length = 0;
+        const a = clean(value).replace(/^选(?:项)?([A-Da-d])$/, '$1');
+        if (!a || /[,;&=<>*/^+-]$/.test(a) && !['<', '>', '+'].includes(a))
+            return 'format';
+        if (/^[#]?[A-D]($|~)/.test(field.key) && /^[a-zA-Z]$/.test(a))
+            return field.key.slice(1, 2) === a.toUpperCase() ? 'right' : 'wrong';
+        let valid = false;
+        for (const key of field.key.split('~')) {
+            try {
+                if (match(a, key))
+                    return badShape(a, key, field.label) ? 'shape' : 'right';
+                valid = true;
+            }
+            catch { /* 继续尝试可选的等价记法 */ }
+        }
+        return valid ? 'wrong' : 'format';
+    }
+    AnswerMath.check = check;
+})(AnswerMath || (AnswerMath = {}));
+"use strict";
+(() => {
+    const table = JSON.parse(document.getElementById('answer-keys').textContent);
+    const gradeNames = ['未自评', '需重练', '提示后会做', '独立解出'];
+    const createNode = (tag, cls, text = '') => {
+        const n = document.createElement(tag);
+        n.className = cls;
+        if (text)
+            n.textContent = text;
+        return n;
+    };
+    const button = (cls, text) => {
+        const b = createNode('button', cls, text);
+        b.type = 'button';
+        return b;
+    };
+    const list = (p, selector) => Array.from(p.querySelectorAll(selector));
+    const changes = new WeakMap();
+    const seen = new Set();
+    const drafts = new Set();
+    const owners = new WeakMap();
+    function watch(hints, id) {
+        for (const h of hints)
+            owners.set(h, [...owners.get(h) ?? [], id]);
+    }
+    document.addEventListener('toggle', ev => {
+        if (ev.target instanceof HTMLDetailsElement && ev.target.open)
+            for (const id of owners.get(ev.target) ?? [])
+                seen.add(id);
+    }, true);
+    answerNotice = (slot, g) => changes.get(slot)?.(g);
+    clearAnswerDrafts = () => {
+        for (const reset of drafts)
+            reset();
+        drafts.clear();
+        seen.clear();
+        for (const t of document.querySelectorAll('.write textarea'))
+            t.value = '';
+        for (const t of document.querySelectorAll('.myanswer'))
+            t.textContent = '';
+    };
+    function locate(slot, entry) {
+        const root = slot.parentElement;
+        let hints, anchor = slot;
+        if (entry[0] === 'E') {
+            const exam = slot.closest('.exam');
+            anchor = exam.querySelector('.sit .write label');
+            hints = list(exam, '.r-hint,.r-step,.r-trap');
+        }
+        else if (entry[0] === 'M' || entry[0] === 'I') {
+            const block = slot.closest('.m-block');
+            const sub = root.dataset.split?.slice(1) ?? (block.querySelector('[data-split]') ? '1' : undefined);
+            anchor = root.dataset.split ? slot : block.querySelector('.q-col .write');
+            hints = list(block, '.m-hint,.m-solution,.au-result').filter(el => {
+                const part = el.firstElementChild.textContent.match(/（([123])）/)?.[1];
+                return !sub || !part || part === sub;
+            });
+        }
+        else {
+            const parent = entry[0] === 'Q' ? root.querySelector('.quick') : root;
+            hints = list(parent, ':scope > details').filter(h => !h.matches('.p-lab,.boost') &&
+                !/回看本组条件|核对题源|查看题源/.test(h.firstElementChild.textContent));
+            anchor = hints[0] ?? slot;
+            if (entry[0] === 'J')
+                hints.push(...list(slot.closest('.m-block'), '.au-result'));
+        }
+        return { anchor, hints };
+    }
+    function format(field) {
+        const key = field.key.split('~')[0];
+        if (key === '@waist')
+            return '填写一个符合条件的数';
+        if (key.startsWith('#ab'))
+            return '填所有选项字母';
+        if (/^#[A-D]$/.test(key) && !field.label)
+            return '填选项字母';
+        if (key === '@rays')
+            return '两组坐标用分号隔开';
+        if (key === '@circle')
+            return '用 (x,y) 填坐标';
+        if (key.startsWith('#'))
+            return '填字母或关系式';
+        if (key.includes('&'))
+            return key.includes(',') ? '各点用分号隔开，点内用逗号' : '各项用逗号隔开，顺序不限';
+        if (key.includes(','))
+            return '按题序填，用逗号隔开';
+        if (key === '是' || key === '否')
+            return '填“是”或“否”';
+        if (/[一-龥]/.test(key))
+            return '填简短结论';
+        if (/[<>=]/.test(key))
+            return '写出关系式';
+        return '填写答案，省略单位';
+    }
+    function setup(slot) {
+        const entry = slot.dataset.entry, id = slot.dataset.assess, row = table[entry];
+        if (row === '*')
+            return;
+        const fields = AnswerMath.fields(row);
+        const partial = row.startsWith('!');
+        const { anchor, hints } = locate(slot, entry);
+        watch(hints, id);
+        const box = createNode('div', 'math-answer');
+        box.dataset.answer = entry;
+        box.setAttribute('role', 'group');
+        const title = partial ? '核对关键结论' : fields.length > 1 ? '分项作答' : '我的答案';
+        box.setAttribute('aria-label', title);
+        const head = createNode('div', 'ma-head');
+        const tools = button('ma-tools', '符号与写法');
+        tools.setAttribute('aria-expanded', 'false');
+        head.append(createNode('strong', '', title), tools);
+        box.append(head);
+        if (partial)
+            box.append(createNode('div', 'ma-meta', '只核对下列结论。理由、证明或作图请对照解析，自行调整整题自评。'));
+        const inputs = [], tips = [];
+        const group = createNode('div', 'ma-fields');
+        const tipId = 'ma-' + entry;
+        for (const [i, field] of fields.entries()) {
+            const line = createNode('label', 'ma-line');
+            if (field.label)
+                line.append(createNode('span', 'ma-caption', field.label));
+            const input = createNode('input', 'ma-value');
+            input.type = 'text';
+            input.autocomplete = 'off';
+            input.autocapitalize = 'off';
+            input.spellcheck = false;
+            input.maxLength = 112;
+            input.placeholder = format(field);
+            input.enterKeyHint = i === fields.length - 1 ? 'done' : 'next';
+            input.setAttribute('aria-label', field.label || '答案');
+            const tip = createNode('span', 'ma-tip');
+            tip.id = tipId + '-' + i;
+            input.setAttribute('aria-describedby', tip.id);
+            inputs.push(input);
+            tips.push(tip);
+            line.append(input, tip);
+            group.append(line);
+        }
+        box.append(group);
+        let pad, active = inputs[0];
+        tools.onclick = () => {
+            if (!pad) {
+                pad = createNode('div', 'ma-pad');
+                for (const sym of ['√', 'π', '²', '^', '/', '±', '≤', '≥', '≠', '(', ')', ',', ';']) {
+                    const key = button('', sym);
+                    key.onclick = () => {
+                        if (active.value.length >= 112)
+                            return;
+                        active.setRangeText(sym, active.selectionStart, active.selectionEnd, 'end');
+                        active.focus({ preventScroll: true });
+                        active.dispatchEvent(new Event('input', { bubbles: true }));
+                    };
+                    pad.append(key);
+                }
+                pad.append(createNode('div', 'ma-meta', '分数用 /，乘方用 ^，根号可写 sqrt( )。多根用逗号，多点用分号。只填结论，省略单位和推导。提交后按对错和是否看过提示更新自评。重新作答会收起提示，保留原自评，直到再次提交。答案原文不保存。'));
+                group.after(pad);
+            }
+            else
+                pad.hidden = !pad.hidden;
+            tools.setAttribute('aria-expanded', String(!pad.hidden));
+        };
+        const actions = createNode('div', 'ma-actions');
+        const submit = button('ma-submit', '提交判题'), retry = button('ma-retry', '重新作答');
+        retry.hidden = true;
+        const grade = button('ma-grade', '');
+        grade.setAttribute('aria-expanded', 'false');
+        const result = createNode('div', 'ma-result');
+        result.setAttribute('role', 'status');
+        actions.append(submit, retry, grade);
+        box.append(actions, result);
+        let picker;
+        let feedbackLead = '';
+        const refresh = (g) => {
+            if (feedbackLead)
+                result.textContent = feedbackLead + '当前自评为「' + gradeNames[g] + '」，可点自评修改。';
+            grade.textContent = (g ? '自评 · ' + gradeNames[g] : '修改自评') + ' ▾';
+            grade.hidden = !g && !result.textContent;
+            grade.dataset.level = String(g);
+            picker?.querySelectorAll('button').forEach((el, i) => el.setAttribute('aria-pressed', String(i + 1 === g)));
+        };
+        changes.set(slot, refresh);
+        refresh(statusOf(id));
+        const fold = () => { if (picker)
+            picker.hidden = true; grade.setAttribute('aria-expanded', 'false'); };
+        grade.onclick = () => {
+            if (!picker) {
+                picker = createNode('div', 'ma-pick');
+                for (const g of [1, 2, 3]) {
+                    const opt = button('', gradeNames[g]);
+                    opt.onclick = () => {
+                        if (statusOf(id) !== g)
+                            assess(id, g, slot);
+                        fold();
+                        grade.focus({ preventScroll: true });
+                    };
+                    picker.append(opt);
+                }
+                box.append(picker);
+                refresh(statusOf(id));
+            }
+            else
+                picker.hidden = !picker.hidden;
+            grade.setAttribute('aria-expanded', String(!picker.hidden));
+        };
+        let last = '';
+        function clearResult() {
+            feedbackLead = '';
+            result.textContent = '';
+            delete box.dataset.state;
+            for (const input of inputs) {
+                input.removeAttribute('aria-invalid');
+                delete input.dataset.marked;
+            }
+            for (const tip of tips)
+                tip.textContent = '';
+            submit.textContent = '提交判题';
+        }
+        function reset() {
+            clearResult();
+            fold();
+            last = '';
+            for (const input of inputs)
+                input.value = '';
+            retry.hidden = true;
+            refresh(statusOf(id));
+            if (pad) {
+                pad.hidden = true;
+                tools.setAttribute('aria-expanded', 'false');
+            }
+        }
+        retry.onclick = () => {
+            for (const hint of hints)
+                hint.open = false;
+            seen.delete(id);
+            reset();
+            inputs[0].focus();
+        };
+        box.oninput = () => { drafts.add(reset); clearResult(); retry.hidden = false; };
+        for (const [i, input] of inputs.entries()) {
+            input.onfocus = () => { active = input; };
+            input.onkeydown = e => {
+                if (e.key !== 'Enter' || e.isComposing)
+                    return;
+                e.preventDefault();
+                if (i < inputs.length - 1)
+                    inputs[i + 1].focus();
+                else
+                    submit.click();
+            };
+        }
+        submit.onclick = () => {
+            drafts.add(reset);
+            fold();
+            const signature = JSON.stringify(inputs.map(input => input.value.trim()));
+            clearResult();
+            const grades = inputs.map((input, i) => AnswerMath.check(input.value, fields[i]));
+            const invalid = grades.findIndex(v => v === 'empty' || v === 'format');
+            const wrong = grades.findIndex(v => v !== 'right');
+            const feedback = { right: '正确', wrong: '请再检查', empty: '请先填写', format: '未能识别，请检查写法', shape: '数值相符，请按题目要求改写形式' };
+            grades.forEach((v, i) => {
+                if (invalid >= 0 && v !== 'empty' && v !== 'format')
+                    return;
+                inputs[i].dataset.marked = v;
+                inputs[i].setAttribute('aria-invalid', String(v !== 'right'));
+                tips[i].textContent = grades.length === 1 && ['right', 'wrong'].includes(v) ? '' : feedback[v];
+            });
+            retry.hidden = false;
+            if (invalid >= 0) {
+                result.textContent = '本次未判分，自评保持不变。';
+                box.dataset.state = 'pending';
+                inputs[invalid].focus();
+                return;
+            }
+            const helped = seen.has(id) || hints.some(h => h.open);
+            const g = wrong >= 0 ? 1 : helped ? 2 : 3;
+            const duplicate = signature === last;
+            // 同一答案的重复提交不能取消自评，也不能覆盖刚做的人工修正。
+            if (!duplicate && statusOf(id) !== g)
+                assess(id, g, slot);
+            last = signature;
+            box.dataset.state = wrong >= 0 ? 'wrong' : 'right';
+            const msg = wrong >= 0 ? (grades.length > 1 ? '有 ' + grades.filter(r => r !== 'right').length + ' 项需要订正。' : '答案还不对。') :
+                (partial ? '所填结论正确。' : grades.length > 1 ? '各项都正确。' : '回答正确。');
+            feedbackLead = msg + (duplicate ? '保留上次自评。' : helped && g === 2 ? '本次看过提示或解析。' : '');
+            refresh(statusOf(id));
+            submit.textContent = '再次判题';
+        };
+        anchor.before(box);
+    }
+    for (const slot of document.querySelectorAll('.grade-slot'))
+        setup(slot);
 })();
 </script></body></html>
